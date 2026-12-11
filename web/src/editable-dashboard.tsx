@@ -341,6 +341,7 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
   const [saving, setSaving] = useState(false);
   const [savedLabel, setSavedLabel] = useState('');
   const [range, setRange] = useState<DateRange>(emptyRange);
+  const [roadmapFilter, setRoadmapFilter] = useState<'all' | 'past' | 'upcoming'>('all');
 
   const isEditing = (section: string) => !!editingSections[section];
   const toggleSection = (section: string) => setEditingSections(prev => ({ ...prev, [section]: !prev[section] }));
@@ -361,9 +362,23 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
 
   const filterable = dated.some(item => !!parsePeriod(item.due))
     || tables.some(t => temporalColumn(t.columns, t.rows) >= 0);
-  const factsInRange = dated.some(item => !!parsePeriod(item.due))
+  const today = new Date().toLocaleDateString('sv-SE');
+  const isPastItem = (item: Fact) => {
+    if (statusTone(item.status) === 'success') return true;
+    const p = parsePeriod(item.due);
+    return !!(p && p.end < today);
+  };
+  const factsInRange = (dated.some(item => !!parsePeriod(item.due))
     ? dated.filter(item => matchesRange(parsePeriod(item.due), range))
-    : dated;
+    : dated
+  ).slice().sort((a, b) => {
+    const da = parsePeriod(a.due)?.start || a.due;
+    const db = parsePeriod(b.due)?.start || b.due;
+    return da.localeCompare(db);
+  });
+  const roadmapItems = factsInRange.filter(item =>
+    roadmapFilter === 'all' ? true : roadmapFilter === 'past' ? isPastItem(item) : !isPastItem(item)
+  );
 
   function updateExtraction(patch: Partial<NonNullable<DocumentDetail['extraction']>>) {
     setDoc(prev => ({ ...prev, extraction: { ...prev.extraction!, ...patch } }));
@@ -609,33 +624,42 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
       </AnalyticsPanel>}
     </div>
 
-    {(dated.length > 0 || isEditing('roadmap')) && <AnalyticsPanel title="Roadmap & milestones"
-      subtitle={`${factsInRange.length} dated ${factsInRange.length === 1 ? 'entry' : 'entries'}`}
+    {(dated.length > 0 || isEditing('roadmap')) && <AnalyticsPanel title="Roadmap"
+      subtitle={`Past progress & upcoming plans · ${factsInRange.length} ${factsInRange.length === 1 ? 'entry' : 'entries'}`}
       icon={<CalendarDays size={17} aria-hidden />} className="analytics-timeline"
       actions={<div className="table-edit-actions">
+        <div className="analytics-chart-modes" role="group" aria-label="Roadmap filter">
+          <button type="button" aria-pressed={roadmapFilter === 'all'} onClick={() => setRoadmapFilter('all')}>All ({factsInRange.length})</button>
+          <button type="button" aria-pressed={roadmapFilter === 'past'} onClick={() => setRoadmapFilter('past')}>Previous</button>
+          <button type="button" aria-pressed={roadmapFilter === 'upcoming'} onClick={() => setRoadmapFilter('upcoming')}>Upcoming</button>
+        </div>
         {isEditing('roadmap') && <button type="button" className="analytics-text-action" onClick={addMilestone}><Plus size={15} /> Add milestone</button>}
         {editButton('roadmap', 'roadmap')}
       </div>}>
       <RoadmapSummary items={factsInRange} />
-      {factsInRange.length === 0 ? <div className="analytics-table-empty">No timeline entries match this date range.</div> : (
+      {roadmapItems.length === 0 ? <div className="analytics-table-empty">No roadmap entries match this filter.</div> : (
         <div className="editable-timeline-list">
-          {factsInRange.map((item, idx) => <div className="editable-timeline-row" key={idx}>
-            {isEditing('roadmap') ? <>
-              <input className="editable-cell" aria-label="Due date" value={item.due} placeholder="YYYY-MM-DD"
-                onChange={e => updateFact(item, { due: e.target.value })} />
-              <input className="editable-cell editable-wide" aria-label="Milestone" value={item.label}
-                onChange={e => updateFact(item, { label: e.target.value })} />
-              <input className="editable-cell" aria-label="Owner" value={item.owner} placeholder="Owner"
-                onChange={e => updateFact(item, { owner: e.target.value })} />
-              <input className="editable-cell" aria-label="Status" value={item.status} placeholder="Status"
-                onChange={e => updateFact(item, { status: e.target.value })} />
-              <button type="button" className="mini-icon-btn" aria-label="Delete milestone" onClick={() => removeFact(item)}><Trash2 size={14} /></button>
-            </> : <>
-              <time>{item.due}</time>
-              <div><strong>{item.label}</strong>{item.owner && <small>{item.owner}</small>}</div>
-              {item.status && <span className={'analytics-pill is-' + (statusTone(item.status) || 'info')}>{item.status}</span>}
-            </>}
-          </div>)}
+          {roadmapItems.map((item, idx) => {
+            const past = isPastItem(item);
+            return <div className="editable-timeline-row" key={idx}>
+              {isEditing('roadmap') ? <>
+                <input className="editable-cell" aria-label="Due date" value={item.due} placeholder="YYYY-MM-DD"
+                  onChange={e => updateFact(item, { due: e.target.value })} />
+                <input className="editable-cell editable-wide" aria-label="Milestone" value={item.label}
+                  onChange={e => updateFact(item, { label: e.target.value })} />
+                <input className="editable-cell" aria-label="Owner" value={item.owner} placeholder="Owner"
+                  onChange={e => updateFact(item, { owner: e.target.value })} />
+                <input className="editable-cell" aria-label="Status" value={item.status} placeholder="Status"
+                  onChange={e => updateFact(item, { status: e.target.value })} />
+                <button type="button" className="mini-icon-btn" aria-label="Delete milestone" onClick={() => removeFact(item)}><Trash2 size={14} /></button>
+              </> : <>
+                <time>{item.due}</time>
+                <div><strong>{item.label}</strong>{item.owner && <small>{item.owner}</small>}</div>
+                <span className={'analytics-pill ' + (past ? 'is-success' : 'is-info')}>{past ? 'Previous' : 'Upcoming'}</span>
+                {item.status && <span className={'analytics-pill is-' + (statusTone(item.status) || 'info')}>{item.status}</span>}
+              </>}
+            </div>;
+          })}
         </div>
       )}
     </AnalyticsPanel>}
