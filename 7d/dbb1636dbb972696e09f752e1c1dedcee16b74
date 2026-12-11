@@ -1,0 +1,16 @@
+web/src/editable-dashboard.tsx
+  h_0a56c4a1d2a3bb 664-665,670-677,686,691,696-697
+web/src/styles.css
+  h_0a56c4a1d2a3bb 937
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7ddbb1636dbb972696e09f752e1c1dedcee16b74",
+  "prompts": {},
+  "humans": {
+    "h_0a56c4a1d2a3bb": {
+      "author": "saawan001 <kumarsaawan@seasiaconnect.com>"
+    }
+  }
+}
