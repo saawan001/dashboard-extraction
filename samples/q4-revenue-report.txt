@@ -1,0 +1,48 @@
+Q4 2026 Business Performance & Operations Report
+Prepared by: Finance & Operations Analytics Team
+Reporting Period: October 1, 2026 - December 31, 2026
+
+Executive Summary
+Folio Enterprise delivered strong Q4 2026 performance with total quarterly revenue reaching $4,820,000, representing a 18.4% increase over Q3 2026 ($4,070,000). Operating margin improved to 24.6% due to cloud infrastructure optimization and higher enterprise contract renewals. Customer retention reached 96.2% across 148 active enterprise accounts, while net new ARR grew by $640,000.
+
+Key Financial Metrics
+- Total Revenue: $4,820,000
+- Gross Margin: 74.2%
+- Operating Profit: $1,185,720
+- Net New ARR: $640,000
+- Enterprise Retention Rate: 96.2%
+- Active Enterprise Accounts: 148
+
+Monthly Revenue Trend
+- July 2026: $1,280,000
+- August 2026: $1,340,000
+- September 2026: $1,450,000
+- October 2026: $1,510,000
+- November 2026: $1,610,000
+- December 2026: $1,700,000
+
+Revenue by Region
+- North America: $2,360,000 (49.0%)
+- Europe (EMEA): $1,420,000 (29.5%)
+- Asia-Pacific (APAC): $760,000 (15.8%)
+- Latin America (LATAM): $280,000 (5.8%)
+
+Departmental Budget Utilization
+- Engineering & Product: 88%
+- Sales & Marketing: 94%
+- Customer Success: 79%
+- Operations & Security: 72%
+
+Key Milestones & Action Items
+- 2026-10-15 | Completed | Owner: Finance | Finalize Q3 audit reconciliation and board deck
+- 2026-11-05 | Completed | Owner: Cloud Ops | Migrate analytics cluster to reserved instances (saved $42,000/month)
+- 2026-12-20 | Completed | Owner: Enterprise Sales | Close EMEA multi-year renewal batch ($480,000 ARR)
+- 2027-01-15 | Pending | Owner: Product | Launch automated PDF & XLSX executive export templates
+- 2027-01-30 | In Progress | Owner: Security | Complete annual SOC 2 Type II surveillance review
+- 2027-02-14 | Pending | Owner: Revenue Ops | Roll out Q1 2027 regional quota & commission plan
+
+Risks & Opportunities
+- Risk: APAC onboarding cycle time averaged 34 days, 9 days above target due to localization handoffs.
+- Risk: Two mid-market healthcare renewals ($115,000 combined ARR) require custom HIPAA addendum sign-off before 2027-01-30.
+- Opportunity: Expanding self-serve AI document chat to existing team seats could lift expansion ARR by 12% in H1 2027.
+- Decision: Approved 15% increase in EMEA partner enablement budget starting Q1 2027.

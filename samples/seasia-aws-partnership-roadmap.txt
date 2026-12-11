@@ -1,0 +1,39 @@
+Seasia AWS Partnership Roadmap (Select to Advanced Tier)
+Prepared: December 10, 2026
+Partnership Platform: Amazon Web Services (AWS) with Ingram Micro as Distributor
+Roadmap Window: 2026-12-10 to 2027-02-05
+
+Executive Summary
+Seasia Infotech has achieved AWS Select Tier Partner status. Between December 10, 2026 and February 5, 2027, the focus is on paying the pending AWS partner invoice, completing Ingram Micro distributor onboarding, mapping 7+ existing AWS certifications to individual holders, and converting sales training into registered AWS opportunities to close the gap toward AWS Advanced Tier.
+
+Key Partnership Metrics
+Launched Opportunities (Select): 3
+Launched Opportunities (Advanced Target): 20
+Monthly Recurring Revenue (Select): $1,500
+Monthly Recurring Revenue (Advanced Target): $10,000
+AWS Certifications Held: 7
+Technical Certified People Target: 6
+Foundational Certified People Target: 4
+Accredited People Target: 8
+Annual AWS Partner Fee: $2,500
+MAP Assess Potential (on $120k ARR): $6,000
+MAP Mobilize Potential (on $120k ARR): $24,000
+
+Eight-Week Partnership Roadmap & Milestones
+- Milestone due 2026-12-18: Pay the pending AWS invoice (no later than 31 December) | Owner: Finance | Status: Pending
+- Milestone due 2026-12-18: Pull tier numbers and launched opportunities from AWS Partner Central | Owner: AWS practice | Status: In Progress
+- Milestone due 2027-01-08: Complete Ingram Micro distributor onboarding and set billing terms | Owner: Alliances | Status: In Progress
+- Milestone due 2027-01-15: Publish the refreshed AWS services page and proof pack (one link and one PDF) | Owner: Marketing | Status: Pending
+- Milestone due 2027-01-15: Shortlist 5 customers for OLA or MAP funding and review with Ingram | Owner: Sales & AWS practice | Status: Pending
+- Milestone due 2027-01-22: Book AWS certification exams that close the Professional/Specialty gap | Owner: AWS practice | Status: Pending
+- Milestone due 2027-01-29: Finish the first round of Ingram sales training (each seller brings one live deal) | Owner: Sales & Ingram | Status: In Progress
+- Milestone due 2027-01-29: Submit the first OLA/MAP funding request with AWS | Owner: Alliances & Ingram | Status: Not Started
+- Milestone due 2027-02-05: Review progress and set the Advanced Tier target date and pipeline number | Owner: Leadership | Status: Not Started
+
+Risks, Opportunities & Decisions
+- Risk: AWS counts certified individuals rather than total certificates, so 7 certificates held by 4 people count as 4 people at most.
+- Risk: Deals run through the Distribution Program may receive MAP credits rather than partner cash; written confirmation from Ingram India is required.
+- Risk: New builds on AWS do not qualify for MAP; only existing workloads migrating from on-premises, hosting, or another cloud qualify.
+- Opportunity: A client expected to spend USD 120,000 ARR on AWS can generate up to USD 6,000 at MAP Assess and USD 24,000 at MAP Mobilize.
+- Opportunity: Partner Opportunity Acceleration (POA) is open from Select Tier for proofs of concept and migrations.
+- Decision: Standardize weekly deal reviews and monthly gap checks against Advanced Tier requirements after February 5, 2027.

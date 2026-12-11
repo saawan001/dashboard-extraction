@@ -1,0 +1,233 @@
+import csv
+import io
+import os
+import re
+import subprocess
+import tempfile
+import zipfile
+from pathlib import Path
+
+SUPPORTED = {"pdf", "doc", "docx", "xls", "xlsx", "csv", "ppt", "pptx", "txt", "jpg", "jpeg", "png"}
+LEGACY = {"doc": "docx", "xls": "xlsx", "ppt": "pptx"}
+OFFICE = set(LEGACY.values())
+MAX_SECTIONS = 600
+MAX_TEXT = 400_000
+
+
+class ExtractionError(ValueError):
+    pass
+
+
+def validate_format(data, ext):
+    expected = {
+        "pdf": b"%PDF-", "doc": b"\xd0\xcf\x11\xe0", "xls": b"\xd0\xcf\x11\xe0",
+        "ppt": b"\xd0\xcf\x11\xe0", "png": b"\x89PNG\r\n\x1a\n",
+        "jpg": b"\xff\xd8\xff", "jpeg": b"\xff\xd8\xff",
+    }
+    if ext in expected and not data.startswith(expected[ext]):
+        raise ExtractionError("The file signature does not match its extension.")
+    if ext in OFFICE:
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                entries = archive.infolist()
+                main = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml",
+                        "pptx": "ppt/presentation.xml"}[ext]
+                if len(entries) > 4000 or sum(e.file_size for e in entries) > 120_000_000:
+                    raise ExtractionError("The expanded Office document exceeds processing limits.")
+                if main not in archive.namelist():
+                    raise ExtractionError("The file contents do not match the selected Office format.")
+        except zipfile.BadZipFile as exc:
+            raise ExtractionError("This Office document is damaged or encrypted.") from exc
+    if ext in {"csv", "txt"}:
+        decode_text(data)
+
+
+def decode_text(data):
+    try:
+        text = data.decode("utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ExtractionError("Save text or CSV files as UTF-8 or UTF-16 and upload again.") from exc
+    if "\0" in text:
+        raise ExtractionError("This file contains binary data.")
+    return text
+
+
+def convert(data, ext):
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        source = root / f"document.{ext}"
+        source.write_bytes(data)
+        target = LEGACY[ext]
+        try:
+            subprocess.run(
+                [os.getenv("SOFFICE", "soffice"), f"-env:UserInstallation={(root / 'profile').as_uri()}",
+                 "--headless", "--convert-to", target, "--outdir", directory, str(source)],
+                capture_output=True, timeout=60, check=True,
+            )
+            return (root / f"document.{target}").read_bytes(), target
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ExtractionError("Legacy Office conversion failed. Check LibreOffice or upload a modern Office file.") from exc
+
+
+def _clean_pdf_table(raw_rows):
+    cleaned = []
+    for row in raw_rows:
+        cells = [re.sub(r"\s+", " ", str(c or "")).strip() for c in row]
+        if any(cells):
+            cleaned.append(cells)
+    if len(cleaned) < 2:
+        return None
+    header = cleaned[0]
+    non_empty_headers = [h for h in header if h]
+    if len(non_empty_headers) < 2:
+        return None
+    # Filter out false-positive Gantt / axis grids (e.g. "1 | 0 Dec to | 18 Dec | 1")
+    noise = sum(1 for h in non_empty_headers if len(h) <= 2 or re.match(r"^\d+\s+[A-Z][a-z]{2}\b", h))
+    if len(cleaned) <= 3 and noise >= len(non_empty_headers) / 2:
+        return None
+    return cleaned
+
+
+def _infer_pdf_table_title(page, bbox, header):
+    top_y = bbox[1]
+    blocks = page.get_text("blocks")
+    candidates = []
+    for b in blocks:
+        x0, y0, x1, y1, txt = b[0], b[1], b[2], b[3], (b[4] or "").strip()
+        if not txt or y1 > top_y + 4 or top_y - y1 > 160:
+            continue
+        lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+        for ln in reversed(lines):
+            if re.match(r"^(https?://|\d+/\d+$|\d{1,2}/\d{1,2}/\d{2,4})", ln):
+                continue
+            candidates.append((top_y - y1, ln))
+    candidates.sort(key=lambda item: item[0])
+    # Prefer a short heading (<= 65 chars, not ending with a period) close above the table
+    for _dist, line in candidates[:4]:
+        if 3 <= len(line) <= 65 and not line.endswith("."):
+            return line
+    cols = [c for c in header if c][:2]
+    return " · ".join(cols) if cols else "Extracted table"
+
+
+def pdf_sections(data, tables, warnings):
+    import pymupdf
+
+    with pymupdf.open(stream=data, filetype="pdf") as document:
+        if document.needs_pass:
+            raise ExtractionError("Remove password protection before uploading.")
+        if len(document) > MAX_SECTIONS:
+            raise ExtractionError(f"PDFs may contain up to {MAX_SECTIONS} pages.")
+        for number, page in enumerate(document, 1):
+            text = page.get_text(sort=True).strip()
+            if len(text) < 25 and page.get_images():
+                try:
+                    text = page.get_text(textpage=page.get_textpage_ocr(
+                        language=os.getenv("OCR_LANGUAGE", "eng"), dpi=160, full=True), sort=True)
+                    warnings.append(f"Page {number} contains OCR text. Verify values against the original.")
+                except (RuntimeError, OSError) as exc:
+                    raise ExtractionError("OCR could not read a scanned page. Check the Tesseract installation.") from exc
+            yield f"Page {number}", text
+            if len(text) > 25:
+                for table in page.find_tables().tables:
+                    cleaned = _clean_pdf_table(table.extract())
+                    if not cleaned:
+                        continue
+                    title = _infer_pdf_table_title(page, table.bbox, cleaned[0])
+                    yield from table_sections(title, cleaned, tables)
+
+
+def modern_sections(data, ext, tables):
+    if ext == "docx":
+        from docx import Document
+        document = Document(io.BytesIO(data))
+        title, paragraphs = "Introduction", []
+        for paragraph in document.paragraphs:
+            if paragraph.style and paragraph.style.name.startswith("Heading") and paragraph.text.strip():
+                if paragraphs:
+                    yield title, "\n".join(paragraphs)
+                title, paragraphs = paragraph.text.strip(), [paragraph.text]
+            else:
+                paragraphs.append(paragraph.text)
+        if paragraphs:
+            yield title, "\n".join(paragraphs)
+        for number, table in enumerate(document.tables, 1):
+            yield from table_sections(f"Table {number}", ([c.text for c in row.cells] for row in table.rows), tables)
+    elif ext == "xlsx":
+        from openpyxl import load_workbook
+        book = load_workbook(io.BytesIO(data), read_only=True, data_only=True, keep_links=False)
+        try:
+            for sheet in book:
+                yield from table_sections(sheet.title, sheet.iter_rows(max_col=min(sheet.max_column or 100, 100), values_only=True), tables)
+        finally:
+            book.close()
+    else:
+        from pptx import Presentation
+        for number, slide in enumerate(Presentation(io.BytesIO(data)).slides, 1):
+            yield f"Slide {number}", "\n".join(shape.text for shape in slide.shapes if shape.has_text_frame)
+            for index, shape in enumerate(slide.shapes, 1):
+                if shape.has_table:
+                    yield from table_sections(f"Slide {number}, table {index}",
+                                              ([c.text for c in row.cells] for row in shape.table.rows), tables)
+
+
+def table_sections(title, rows, tables, first_row=1):
+    material = []
+    for number, row in enumerate(rows, first_row):
+        if number > 2001:
+            raise ExtractionError("Each table may contain up to 2,000 data rows.")
+        if len(row) > 100:
+            raise ExtractionError("Each table may contain up to 100 columns.")
+        cells = [str(cell) if cell is not None else "" for cell in row]
+        if any(cells):
+            material.append(cells)
+    if not material:
+        return
+    tables.append({"title": title, "columns": material[0], "rows": material[1:]})
+    for start in range(0, len(material), 40):
+        block = material[start:start + 40]
+        yield f"{title}, rows {start + 1}–{start + len(block)}", "\n".join(" | ".join(row) for row in block)
+
+
+def extract(data, ext):
+    if ext in LEGACY:
+        data, ext = convert(data, ext)
+        validate_format(data, ext)
+    warnings, tables, sources = [], [], []
+    if ext == "pdf":
+        sections = pdf_sections(data, tables, warnings)
+    elif ext in OFFICE:
+        sections = modern_sections(data, ext, tables)
+    elif ext == "txt":
+        lines = decode_text(data).splitlines()
+        sections = ((f"Lines {i + 1}–{min(i + 25, len(lines))}", "\n".join(lines[i:i + 25]))
+                    for i in range(0, len(lines), 25))
+    elif ext == "csv":
+        contents = decode_text(data)
+        try:
+            dialect = csv.Sniffer().sniff(contents[:8192], delimiters=",;\t")
+        except csv.Error:
+            dialect = "excel"
+        sections = table_sections("CSV", csv.reader(io.StringIO(contents), dialect), tables)
+    else:
+        from PIL import Image
+        import pytesseract
+        with Image.open(io.BytesIO(data)) as picture:
+            if picture.width * picture.height > 30_000_000:
+                raise ExtractionError("Images may contain up to 30 megapixels.")
+            sections = [("Image", pytesseract.image_to_string(
+                picture, lang=os.getenv("OCR_LANGUAGE", "eng"), timeout=45))]
+        warnings.append("The extracted text uses OCR. Verify values against the original.")
+    total = 0
+    for label, text in sections:
+        text = text.strip()
+        for start in range(0, len(text), 5000):
+            snippet = text[start:start + 5000]
+            total += len(snippet)
+            if total > MAX_TEXT or len(sources) >= MAX_SECTIONS:
+                raise ExtractionError("The document exceeds the text processing limit. Split it into smaller files.")
+            suffix = f" · part {start // 5000 + 1}" if len(text) > 5000 else ""
+            sources.append({"id": f"s{len(sources) + 1}", "label": label + suffix, "text": snippet})
+    if not sources:
+        raise ExtractionError("No readable text was found.")
+    return sources, tables, list(dict.fromkeys(warnings))
