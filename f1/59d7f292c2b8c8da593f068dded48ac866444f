@@ -1,0 +1,21 @@
+tests/test_workflow.py
+  s_e04181bb353b30::t_02a1cf2f9e5c38 78
+web/src/charts.tsx
+  s_e04181bb353b30::t_6a4b308a8fc66b 2,4,27-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f159d7f292c2b8c8da593f068dded48ac866444f",
+  "prompts": {},
+  "sessions": {
+    "s_e04181bb353b30": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2600a-0605-71b2-aff6-5b854c15388f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "saawan001 <kumarsaawan@seasiaconnect.com>"
+    }
+  }
+}
