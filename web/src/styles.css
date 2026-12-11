@@ -934,7 +934,7 @@
 }
 
 .editable-timeline-row:has(input.editable-cell) {
-  grid-template-columns: 2rem 8rem minmax(0, 1fr) 8.5rem 8.5rem 2rem;
+  grid-template-columns: 8rem minmax(0, 1fr) 8.5rem 8.5rem 2rem 2rem;
 }
 
 .roadmap-status-select {

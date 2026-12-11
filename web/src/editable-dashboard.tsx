@@ -661,43 +661,40 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
       {roadmapItems.length === 0 ? <div className="analytics-table-empty">No roadmap entries match this filter.</div> : (
         <div className="editable-timeline-list">
           {roadmapItems.map((item, idx) => {
-            const past = isPastItem(item);
-            const tone = statusTone(item.status);
+            const statusText = item.status || 'Pending';
+            const tone = statusTone(statusText);
             const isDone = tone === 'success';
             const isInProg = tone === 'info';
             const toggleDone = () => updateFact(item, { status: isDone ? 'Pending' : 'Completed' });
             const statusOptions = ['Completed', 'In Progress', 'Pending', 'Not Started', 'Overdue'];
+            const tick = (
+              <button type="button" className={'roadmap-tick ' + (isDone ? 'is-done' : isInProg ? 'is-progress' : 'is-pending')}
+                aria-label={isDone ? `Mark "${item.label}" as pending` : `Mark "${item.label}" as completed`}
+                title={isDone ? 'Completed — click to mark pending' : 'Click to mark completed'}
+                onClick={toggleDone}>
+                {isDone ? <CheckCircle2 size={18} /> : isInProg ? <Clock3 size={18} /> : <Circle size={18} />}
+              </button>
+            );
             return <div className={'editable-timeline-row' + (isDone ? ' is-completed' : '')} key={idx}>
               {isEditing('roadmap') ? <>
-                <button type="button" className={'roadmap-tick ' + (isDone ? 'is-done' : isInProg ? 'is-progress' : 'is-pending')}
-                  aria-label={isDone ? 'Mark as pending' : 'Mark as completed'}
-                  title={isDone ? 'Completed — click to mark pending' : 'Click to mark completed'}
-                  onClick={toggleDone}>
-                  {isDone ? <CheckCircle2 size={18} /> : isInProg ? <Clock3 size={18} /> : <Circle size={18} />}
-                </button>
                 <input className="editable-cell" aria-label="Due date" value={item.due} placeholder="YYYY-MM-DD"
                   onChange={e => updateFact(item, { due: e.target.value })} />
                 <input className="editable-cell editable-wide" aria-label="Milestone" value={item.label}
                   onChange={e => updateFact(item, { label: e.target.value })} />
                 <input className="editable-cell" aria-label="Owner" value={item.owner} placeholder="Owner"
                   onChange={e => updateFact(item, { owner: e.target.value })} />
-                <select className="editable-cell roadmap-status-select" aria-label="Status" value={item.status || 'Pending'}
+                <select className="editable-cell roadmap-status-select" aria-label="Status" value={statusText}
                   onChange={e => updateFact(item, { status: e.target.value })}>
                   {item.status && !statusOptions.includes(item.status) && <option value={item.status}>{item.status}</option>}
                   {statusOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
+                {tick}
                 <button type="button" className="mini-icon-btn" aria-label="Delete milestone" onClick={() => removeFact(item)}><Trash2 size={14} /></button>
               </> : <>
-                <button type="button" className={'roadmap-tick ' + (isDone ? 'is-done' : isInProg ? 'is-progress' : 'is-pending')}
-                  aria-label={isDone ? `Mark "${item.label}" as pending` : `Mark "${item.label}" as completed`}
-                  title={isDone ? 'Completed — click to mark pending' : 'Pending — click to mark completed'}
-                  onClick={toggleDone}>
-                  {isDone ? <CheckCircle2 size={18} /> : isInProg ? <Clock3 size={18} /> : <Circle size={18} />}
-                </button>
                 <time>{item.due}</time>
                 <div><strong>{item.label}</strong>{item.owner && <small>{item.owner}</small>}</div>
-                <span className={'analytics-pill ' + (past ? 'is-success' : 'is-info')}>{past ? 'Previous' : 'Upcoming'}</span>
-                {item.status && <span className={'analytics-pill is-' + (tone || 'info')}>{item.status}</span>}
+                <span className={'analytics-pill is-' + (tone || 'warn')}>{statusText}</span>
+                {tick}
               </>}
             </div>;
           })}
