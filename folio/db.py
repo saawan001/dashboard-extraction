@@ -8,7 +8,12 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.getenv("FOLIO_DATA", str(ROOT / "data")))
-URL = os.getenv("DATABASE_URL", f"sqlite:///{DATA / 'folio.db'}")
+_raw_url = os.getenv("DATABASE_URL", f"sqlite:///{DATA / 'folio.db'}")
+if _raw_url.startswith("postgres://"):
+    _raw_url = "postgresql+psycopg://" + _raw_url[len("postgres://"):]
+elif _raw_url.startswith("postgresql://"):
+    _raw_url = "postgresql+psycopg://" + _raw_url[len("postgresql://"):]
+URL = _raw_url
 ORIGIN = os.getenv("APP_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
 SECURE = ORIGIN.startswith("https://")
 MAX_UPLOAD = 25 * 1024 * 1024
