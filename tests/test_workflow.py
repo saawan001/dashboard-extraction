@@ -75,7 +75,7 @@ class WorkflowTests(unittest.TestCase):
         second_types = {widget["type"] for widget in second["dashboard"]["widgets"]}
         self.assertTrue({"metrics", "timeline"} <= first_types)
         self.assertEqual(second_types, {"table", "chart"})
-        self.assertEqual(next(widget["kind"] for widget in second["dashboard"]["widgets"] if widget["type"] == "chart"), "line")
+        self.assertEqual(next(widget["kind"] for widget in second["dashboard"]["widgets"] if widget["type"] == "chart"), "bar")
         self.assertTrue(owner.get(second_url + "/exports/pdf").content.startswith(b"%PDF"))
         self.assertEqual(teammate.get(first_url).status_code, 404)
         self.assertEqual(teammate.get(first_url + "/download").status_code, 404)

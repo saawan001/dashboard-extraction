@@ -295,7 +295,7 @@ def dashboard(extraction):
             if dates:
                 points.sort(key=lambda item: periods[item["label"]])
             percentages = suffix == "%" and all(0 <= p["value"] <= 100 for p in points)
-            kind = "line" if dates else "progress" if percentages else "bar"
+            kind = "progress" if percentages else "bar"
             widgets.append({"type": "chart", "kind": kind, "title": label, "source": table["title"],
                             "unit": (prefix + " " + suffix).strip(), "points": points})
         if rows:

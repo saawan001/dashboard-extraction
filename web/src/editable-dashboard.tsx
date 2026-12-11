@@ -57,9 +57,8 @@ function deriveChartsFromTables(widgets: Widget[]): ChartWidget[] {
         value: parsed[idx]!.value,
         display: (r[i] || '').trim(),
       }));
-      const isDateCol = /\b(date|period|year|quarter|month|week|deadline|due)\b/i.test(cols[0] || '');
       const isPct = suffix === '%' && points.every(p => p.value >= 0 && p.value <= 100);
-      const kind: ChartWidget['kind'] = isDateCol ? 'line' : isPct ? 'progress' : 'bar';
+      const kind: ChartWidget['kind'] = isPct ? 'progress' : 'bar';
       charts.push({
         type: 'chart',
         kind,
@@ -411,7 +410,7 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
   const dated = allFacts.filter(f => !!f.due);
   const derivedCharts = useMemo(() => deriveChartsFromTables(widgets), [widgets]);
   const charts = useMemo(() => {
-    const base = derivedCharts.length ? derivedCharts : widgets.filter((w): w is ChartWidget => w.type === 'chart' && w.kind !== 'donut');
+    const base = derivedCharts.length ? derivedCharts : widgets.filter((w): w is ChartWidget => w.type === 'chart' && w.kind !== 'donut' && w.kind !== 'line');
     return [...base].sort((a, b) => Number(isTemporalSeries(b)) - Number(isTemporalSeries(a)));
   }, [derivedCharts, widgets]);
 
@@ -715,8 +714,6 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
         </div>
       )}
     </AnalyticsPanel>}
-
-    {layout === 'schedule' && factsInRange.length > 0 && <DeadlineProfile items={factsInRange} />}
 
     {tables.length > 0 && <section className="analytics-records" aria-label="Extracted tables">
       {tables.map((table, tableIndex) => {
