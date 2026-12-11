@@ -35,9 +35,8 @@
 }
 
 .single-topbar-inner {
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: .85rem clamp(1rem, 3vw, 2.2rem);
+  width: 100%;
+  padding: .8rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
