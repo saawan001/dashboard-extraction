@@ -199,7 +199,7 @@ function ReadinessTracker({ widgets }: { widgets: Widget[] }) {
     { title: 'Needs attention', tone: 'danger', items: attention },
   ].filter(g => g.items.length > 0);
 
-  return <AnalyticsPanel title={table.title || 'Where we stand'} subtitle={`${total} readiness areas tracked`}
+  return <AnalyticsPanel title={inferTableHeading(table)} subtitle={`${total} readiness areas tracked`}
     icon={<Activity size={17} aria-hidden />}>
     <div className="roadmap-summary">
       <div className="roadmap-summary-head">
@@ -573,6 +573,12 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
 
   const nonMetricFacts = allFacts.filter(f => f.kind !== 'metric');
 
+  const isRoadmapTable = (table: Extract<Widget, { type: 'table' }>) =>
+    /roadmap/i.test(inferTableHeading(table)) ||
+    (table.columns.some(c => /\b(due|deadline|date)\b/i.test(c)) &&
+      table.columns.some(c => /\b(action|milestone|task|deliverable)\b/i.test(c)));
+  const hasRoadmapTable = tables.some(isRoadmapTable);
+
   return <div className="analytics-dashboard" data-layout={layout}>
     <header className="analytics-document-header">
       <div className="analytics-document-identity">
@@ -675,7 +681,7 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
       </AnalyticsPanel>}
     </div>
 
-    {(dated.length > 0 || isEditing('roadmap')) && <AnalyticsPanel title="Roadmap"
+    {!hasRoadmapTable && (dated.length > 0 || isEditing('roadmap')) && <AnalyticsPanel title="Roadmap"
       subtitle={`Past progress & upcoming plans · ${factsInRange.length} ${factsInRange.length === 1 ? 'entry' : 'entries'}`}
       icon={<CalendarDays size={17} aria-hidden />} className="analytics-timeline"
       actions={<div className="table-edit-actions">
@@ -744,6 +750,22 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
         const displayTitle = inferTableHeading(table);
         const visibleRows = table.rows.map((row, rowIndex) => ({ row, rowIndex }));
         const statusChoices = ['Completed', 'Active', 'In Progress', 'Scheduled', 'Pending', 'Not Started', 'Expiring Soon', 'Overdue'];
+        const roadmapSummaryRows: Fact[] = isRoadmapTable(table) ? (() => {
+          const dueIdx = table.columns.findIndex(c => /\b(due|deadline|date)\b/i.test(c));
+          const statusIdx = table.columns.findIndex(c => /\b(status|state|readiness)\b/i.test(c));
+          const labelIdx = table.columns.findIndex(c => /\b(action|milestone|task|deliverable)\b/i.test(c));
+          return table.rows.map(r => ({
+            kind: 'milestone',
+            label: labelIdx >= 0 ? (r[labelIdx] || '') : (r[0] || ''),
+            value: '',
+            owner: '',
+            due: dueIdx >= 0 ? (r[dueIdx] || '') : '',
+            priority: '',
+            status: statusIdx >= 0 ? (r[statusIdx] || 'Pending') : 'Pending',
+            source: displayTitle,
+            quote: '',
+          }));
+        })() : [];
         return <AnalyticsPanel key={tableIndex} title={displayTitle} subtitle={`${visibleRows.length} rows`}
           icon={<Table2 size={17} aria-hidden />}
           actions={<div className="table-edit-actions">
@@ -754,6 +776,7 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
             </>}
             {editButton(tableKey, displayTitle)}
           </div>}>
+          {roadmapSummaryRows.length > 0 && <RoadmapSummary items={roadmapSummaryRows} />}
           {tableEditing ? <div className="table-scroll">
             <table>
               <thead>
