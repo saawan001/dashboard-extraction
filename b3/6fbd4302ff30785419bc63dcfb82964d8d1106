@@ -1,0 +1,14 @@
+web/src/styles.css
+  h_0a56c4a1d2a3bb 38-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b36fbd4302ff30785419bc63dcfb82964d8d1106",
+  "prompts": {},
+  "humans": {
+    "h_0a56c4a1d2a3bb": {
+      "author": "saawan001 <kumarsaawan@seasiaconnect.com>"
+    }
+  }
+}
