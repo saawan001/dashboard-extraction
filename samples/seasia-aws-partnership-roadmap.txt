@@ -19,7 +19,10 @@ Annual AWS Partner Fee: $2,500
 MAP Assess Potential (on $120k ARR): $6,000
 MAP Mobilize Potential (on $120k ARR): $24,000
 
-Eight-Week Partnership Roadmap & Milestones
+Roadmap & Milestones (Past Progress & Upcoming Plans)
+- Milestone due 2026-10-15: Achieved AWS Select Tier Partner status in Partner Central | Owner: Alliances | Status: Completed
+- Milestone due 2026-11-10: Completed 7+ AWS certifications across Architecture, Security, SysOps, and Cloud Practitioner | Owner: AWS practice | Status: Completed
+- Milestone due 2026-12-02: Aligned sales team and initiated Ingram Micro distributor training | Owner: Sales & Ingram | Status: Completed
 - Milestone due 2026-12-18: Pay the pending AWS invoice (no later than 31 December) | Owner: Finance | Status: Pending
 - Milestone due 2026-12-18: Pull tier numbers and launched opportunities from AWS Partner Central | Owner: AWS practice | Status: In Progress
 - Milestone due 2027-01-08: Complete Ingram Micro distributor onboarding and set billing terms | Owner: Alliances | Status: In Progress
