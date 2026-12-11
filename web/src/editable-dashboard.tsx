@@ -1,14 +1,60 @@
 import {
-  Activity, BarChart3, CalendarDays, CheckCircle2, Circle, Clock3, FileText, ListChecks,
+  Activity, BarChart3, Building2, CalendarDays, CheckCircle2, Circle, Clock3, FileText, ListChecks,
   MessageSquare, Pencil, Plus, RotateCcw, Save, Send, ShieldAlert, Sparkles, Table2, Trash2, X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { matchesRange, parsePeriod, temporalColumn } from './analytics-data';
-import type { DateRange } from './analytics-data';
+import { parsePeriod } from './analytics-data';
 import { AnalyticsPanel, AnalyticsTable } from './analytics-ui';
 import type { DocumentDetail, Fact, Widget } from './types';
 
-const emptyRange: DateRange = { from: '', to: '' };
+function inferTableHeading(table: Extract<Widget, { type: 'table' }>): string {
+  const title = (table.title || '').trim();
+  const isGeneric = !title || /^(page \d+,\s*table \d+|slide \d+,\s*table \d+|table \d+|extracted table|csv)$/i.test(title);
+  if (!isGeneric) return title;
+  const cols = table.columns.map(c => c.trim()).filter(Boolean);
+  const low = cols.join(' ').toLowerCase();
+  if (/certification|credential|certificate/.test(low)) return 'Certifications & Credentials';
+  if (/field/.test(low) && /detail/.test(low)) return 'Enterprise & Partnership Brief';
+  if (/area/.test(low) && /status/.test(low)) return 'Where We Stand';
+  if (/due/.test(low) && /action|milestone|task/.test(low)) return 'Roadmap';
+  if (/requirement/.test(low)) return 'Tier Requirements & Gap';
+  if (/question/.test(low)) return 'Open Questions';
+  if (/attachment/.test(low)) return 'Attachments to Collect';
+  if (/route/.test(low) && /earn/.test(low)) return 'Ways to Earn';
+  if (/week/.test(low) && /topic/.test(low)) return 'Training & Enablement Plan';
+  return cols.slice(0, 2).join(' & ') || 'Document Data';
+}
+
+function isEnterpriseBriefTable(table: Extract<Widget, { type: 'table' }>): boolean {
+  const title = (table.title || '').toLowerCase();
+  const cols = table.columns.map(c => c.trim().toLowerCase());
+  return (
+    /partnership brief|enterprise/.test(title) ||
+    (cols.length === 2 && cols[0] === 'field' && cols[1] === 'detail') ||
+    table.rows.some(r => /enterprise platform|partnership company/i.test(r[0] || ''))
+  );
+}
+
+function EnterpriseBrief({ widgets }: { widgets: Widget[] }) {
+  const brief = widgets.find((w): w is Extract<Widget, { type: 'table' }> =>
+    w.type === 'table' && isEnterpriseBriefTable(w)
+  );
+  if (!brief || !brief.rows.length) return null;
+  return <AnalyticsPanel title={inferTableHeading(brief)} subtitle="Enterprise & partnership overview"
+    icon={<Building2 size={17} aria-hidden />} className="enterprise-brief-panel">
+    <dl className="enterprise-brief-grid">
+      {brief.rows.map((row, idx) => {
+        const label = (row[0] || '').trim();
+        const detail = (row[1] || '').trim();
+        if (!label && !detail) return null;
+        return <div key={idx} className="enterprise-brief-item">
+          <dt>{label}</dt>
+          <dd>{detail || '—'}</dd>
+        </div>;
+      })}
+    </dl>
+  </AnalyticsPanel>;
+}
 
 function statusTone(text: string): 'success' | 'info' | 'warn' | 'danger' | '' {
   const value = text.trim().toLowerCase();
@@ -340,7 +386,6 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
   const [editingSections, setEditingSections] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [savedLabel, setSavedLabel] = useState('');
-  const [range, setRange] = useState<DateRange>(emptyRange);
   const [roadmapFilter, setRoadmapFilter] = useState<'all' | 'past' | 'upcoming'>('all');
   const firstRender = useRef(true);
   const onSaveRef = useRef(onSave);
@@ -381,18 +426,13 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
   const tables = widgets.filter((w): w is Extract<Widget, { type: 'table' }> => w.type === 'table');
   const dated = allFacts.filter(f => !!f.due);
 
-  const filterable = dated.some(item => !!parsePeriod(item.due))
-    || tables.some(t => temporalColumn(t.columns, t.rows) >= 0);
   const today = new Date().toLocaleDateString('sv-SE');
   const isPastItem = (item: Fact) => {
     if (statusTone(item.status) === 'success') return true;
     const p = parsePeriod(item.due);
     return !!(p && p.end < today);
   };
-  const factsInRange = (dated.some(item => !!parsePeriod(item.due))
-    ? dated.filter(item => matchesRange(parsePeriod(item.due), range))
-    : dated
-  ).slice().sort((a, b) => {
+  const factsInRange = dated.slice().sort((a, b) => {
     const da = parsePeriod(a.due)?.start || a.due;
     const db = parsePeriod(b.due)?.start || b.due;
     return da.localeCompare(db);
@@ -522,7 +562,6 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
   function resetAll() {
     setDoc(structuredClone(initialDoc));
     setEditingSections({});
-    setRange(emptyRange);
     onReset();
   }
 
@@ -591,16 +630,7 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
       </ul>
     </div>
 
-    {filterable && <div className="analytics-filterbar">
-      <div className="analytics-filter-label"><CalendarDays size={17} aria-hidden /><div><strong>Date range</strong><small>Filter dated charts, tables, and milestones</small></div></div>
-      <div className="analytics-date-fields">
-        <label>From <input type="date" value={range.from} max={range.to || undefined}
-          onChange={e => setRange({ from: e.target.value, to: range.to && e.target.value > range.to ? '' : range.to })} /></label>
-        <label>To <input type="date" value={range.to} min={range.from || undefined}
-          onChange={e => setRange({ to: e.target.value, from: range.from && e.target.value && e.target.value < range.from ? '' : range.from })} /></label>
-        {(range.from || range.to) && <button type="button" onClick={() => setRange(emptyRange)}>Clear</button>}
-      </div>
-    </div>}
+    <EnterpriseBrief widgets={widgets} />
 
     {(metrics.length > 0 || isEditing('kpis')) && <section className="analytics-metrics" aria-label="Key figures">
       <div className="analytics-section-head">
@@ -693,7 +723,11 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
               </> : <>
                 <time>{item.due}</time>
                 <div><strong>{item.label}</strong>{item.owner && <small>{item.owner}</small>}</div>
-                <span className={'analytics-pill is-' + (tone || 'warn')}>{statusText}</span>
+                <select className={'status-select-pill is-' + (tone || 'warn')} aria-label={`Status for ${item.label}`}
+                  value={statusText} onChange={e => updateFact(item, { status: e.target.value })}>
+                  {item.status && !statusOptions.includes(item.status) && <option value={item.status}>{item.status}</option>}
+                  {statusOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                </select>
                 {tick}
               </>}
             </div>;
@@ -704,12 +738,13 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
 
     {tables.length > 0 && <section className="analytics-records" aria-label="Extracted tables">
       {tables.map((table, tableIndex) => {
+        if (isEnterpriseBriefTable(table)) return null;
         const tableKey = `table:${tableIndex}`;
         const tableEditing = isEditing(tableKey);
-        const dateCol = temporalColumn(table.columns, table.rows);
-        const visibleRows = table.rows.map((row, rowIndex) => ({ row, rowIndex }))
-          .filter(({ row }) => dateCol < 0 || matchesRange(parsePeriod(row[dateCol] || ''), range));
-        return <AnalyticsPanel key={tableIndex} title={table.title} subtitle={`${visibleRows.length} rows`}
+        const displayTitle = inferTableHeading(table);
+        const visibleRows = table.rows.map((row, rowIndex) => ({ row, rowIndex }));
+        const statusChoices = ['Completed', 'Active', 'In Progress', 'Scheduled', 'Pending', 'Not Started', 'Expiring Soon', 'Overdue'];
+        return <AnalyticsPanel key={tableIndex} title={displayTitle} subtitle={`${visibleRows.length} rows`}
           icon={<Table2 size={17} aria-hidden />}
           actions={<div className="table-edit-actions">
             {tableEditing && <>
@@ -717,7 +752,7 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
                 onChange={e => updateTableTitle(tableIndex, e.target.value)} />
               <button type="button" className="analytics-text-action" onClick={() => addTableRow(tableIndex)}><Plus size={15} /> Add row</button>
             </>}
-            {editButton(tableKey, table.title)}
+            {editButton(tableKey, displayTitle)}
           </div>}>
           {tableEditing ? <div className="table-scroll">
             <table>
@@ -745,18 +780,27 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
               </tbody>
             </table>
           </div> : <AnalyticsTable
-            title={table.title}
+            title={displayTitle}
             columns={table.columns.map((c, i) => c || `Column ${i + 1}`)}
-            rows={visibleRows.map(({ row }) => ({
+            rows={visibleRows.map(({ row, rowIndex }) => ({
               cells: table.columns.map((_, i) => row[i] || ''),
               render: table.columns.map((col, i) => {
                 const val = row[i] || '';
                 const tone = statusTone(val);
+                const isStatusCol = /\b(status|state|readiness)\b/i.test(col);
+                if (isStatusCol && (!val || /^(completed|active|in progress|scheduled|pending|not started|expiring soon|overdue)$/i.test(val.trim()))) {
+                  return <select className={'status-select-pill is-' + (tone || 'warn')}
+                    aria-label={`${col || 'Status'} row ${rowIndex + 1}`} value={val || 'Pending'}
+                    onChange={e => updateTableCell(tableIndex, rowIndex, i, e.target.value)}>
+                    {val && !statusChoices.includes(val) && <option value={val}>{val}</option>}
+                    {statusChoices.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                  </select>;
+                }
                 const isBadge = tone && /\b(status|state|level|tier|priority|stage|readiness)\b/i.test(col);
                 return isBadge ? <span className={'analytics-pill is-' + tone}>{val}</span> : (val || '—');
               }),
             }))}
-            emptyMessage="No rows fall within this date range."
+            emptyMessage="This table has no rows."
           />}
         </AnalyticsPanel>;
       })}

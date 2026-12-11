@@ -950,6 +950,63 @@
   background: var(--surface);
 }
 
+/* Enterprise Brief Top Card */
+.enterprise-brief-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .75rem 1.25rem;
+  padding: 1rem 1.1rem;
+  margin: 0;
+}
+
+.enterprise-brief-item {
+  display: grid;
+  gap: .2rem;
+  padding: .65rem .8rem;
+  border-radius: .55rem;
+  background: var(--analytics-muted-surface);
+  border: 1px solid var(--line);
+}
+
+.enterprise-brief-item dt {
+  font-size: .76rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+
+.enterprise-brief-item dd {
+  margin: 0;
+  font-size: .9rem;
+  font-weight: 550;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Direct Status Select Pill (outside edit mode) */
+.status-select-pill {
+  appearance: auto;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: .45rem;
+  padding: .24rem .5rem;
+  font-size: .78rem;
+  font-weight: 650;
+  line-height: 1.3;
+  transition: filter .14s ease;
+}
+
+.status-select-pill:hover {
+  filter: brightness(0.96);
+}
+
+.status-select-pill.is-success { background: var(--mint); color: var(--accent-strong); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+.status-select-pill.is-info { background: var(--blue); color: var(--blue-ink); border-color: color-mix(in srgb, var(--blue-ink) 25%, transparent); }
+.status-select-pill.is-warn { background: var(--amber); color: var(--amber-ink); border-color: color-mix(in srgb, var(--amber-ink) 25%, transparent); }
+.status-select-pill.is-danger { background: var(--red); color: var(--red-ink); border-color: color-mix(in srgb, var(--red-ink) 25%, transparent); }
+
+
 
 
 

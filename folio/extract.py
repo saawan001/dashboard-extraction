@@ -106,8 +106,27 @@ def _infer_pdf_table_title(page, bbox, header):
     for _dist, line in candidates[:4]:
         if 3 <= len(line) <= 65 and not line.endswith("."):
             return line
-    cols = [c for c in header if c][:2]
-    return " · ".join(cols) if cols else "Extracted table"
+    cols = [c for c in header if c]
+    low = " ".join(cols).lower()
+    if "certification" in low or "credential" in low:
+        return "Certifications & Credentials"
+    if "field" in low and "detail" in low:
+        return "Enterprise & Partnership Brief"
+    if "area" in low and "status" in low:
+        return "Where We Stand"
+    if "due" in low and ("action" in low or "milestone" in low):
+        return "Roadmap"
+    if "requirement" in low:
+        return "Tier Requirements & Gap"
+    if "question" in low:
+        return "Open Questions"
+    if "attachment" in low:
+        return "Attachments to Collect"
+    if "route" in low and "earn" in low:
+        return "Ways to Earn"
+    if "week of" in low and "topic" in low:
+        return "Training & Enablement Plan"
+    return " & ".join(cols[:2]) if cols else "Document Data"
 
 
 def pdf_sections(data, tables, warnings):
