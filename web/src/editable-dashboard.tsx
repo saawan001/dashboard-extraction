@@ -2,15 +2,12 @@ import {
   Activity, BarChart3, CalendarDays, CheckCircle2, FileText, ListChecks,
   MessageSquare, Pencil, Plus, RotateCcw, Save, Send, ShieldAlert, Sparkles, Table2, Trash2, X,
 } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState } from 'react';
-import { isTemporalSeries, matchesRange, parsePeriod, temporalColumn } from './analytics-data';
+import { useState } from 'react';
+import { matchesRange, parsePeriod, temporalColumn } from './analytics-data';
 import type { DateRange } from './analytics-data';
 import { AnalyticsPanel, AnalyticsTable } from './analytics-ui';
-import { DeadlineProfile } from './document-graphics';
-import { Skeleton } from './ui';
-import type { ChartWidget, DocumentDetail, Fact, Widget } from './types';
+import type { DocumentDetail, Fact, Widget } from './types';
 
-const Chart = lazy(() => import('./charts'));
 const emptyRange: DateRange = { from: '', to: '' };
 
 function statusTone(text: string): 'success' | 'info' | 'warn' | 'danger' | '' {
@@ -23,53 +20,6 @@ function statusTone(text: string): 'success' | 'info' | 'warn' | 'danger' | '' {
   if (/^(professional|specialty|associate)$/.test(value)) return 'info';
   if (/^(foundational|practitioner|review)$/.test(value)) return 'warn';
   return '';
-}
-
-function parseNum(raw: string): { value: number; prefix: string; suffix: string } | null {
-  const text = raw.trim();
-  if (!text) return null;
-  const match = text.match(/^(USD\s*|\$|€|£|₹)?\s*(-?\d[\d,]*(?:\.\d+)?)\s*(%|K|M|B)?$/i);
-  if (!match) return null;
-  const num = Number(match[2].replace(/,/g, ''));
-  if (!Number.isFinite(num)) return null;
-  return { value: num, prefix: (match[1] || '').trim(), suffix: (match[3] || '').trim() };
-}
-
-function deriveChartsFromTables(widgets: Widget[]): ChartWidget[] {
-  const charts: ChartWidget[] = [];
-  for (const w of widgets) {
-    if (w.type !== 'table' || w.rows.length < 2 || w.rows.length > 100) continue;
-    const cols = w.columns;
-    const rows = w.rows;
-    // Numeric columns
-    for (let i = 1; i < cols.length; i += 1) {
-      const label = cols[i]?.trim();
-      if (!label || /\b(id|sku|postal code|zip code)\b/i.test(label)) continue;
-      if (rows.some(r => !r[0]?.trim())) continue;
-      const parsed = rows.map(r => parseNum(r[i] || ''));
-      const names = rows.map(r => r[0].trim());
-      if (parsed.some(p => !p) || new Set(names).size !== names.length) continue;
-      const units = new Set(parsed.map(p => `${p!.prefix}|${p!.suffix}`));
-      if (units.size !== 1) continue;
-      const { prefix, suffix } = parsed[0]!;
-      const points = rows.map((r, idx) => ({
-        label: r[0].trim(),
-        value: parsed[idx]!.value,
-        display: (r[i] || '').trim(),
-      }));
-      const isPct = suffix === '%' && points.every(p => p.value >= 0 && p.value <= 100);
-      const kind: ChartWidget['kind'] = isPct ? 'progress' : 'bar';
-      charts.push({
-        type: 'chart',
-        kind,
-        title: label,
-        source: w.title,
-        unit: [prefix, suffix].filter(Boolean).join(' '),
-        points,
-      });
-    }
-  }
-  return charts;
 }
 
 function CertificationSummary({ widgets }: { widgets: Widget[] }) {
@@ -408,13 +358,8 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
   const metrics = widgets.flatMap(w => w.type === 'metrics' ? w.items : []);
   const tables = widgets.filter((w): w is Extract<Widget, { type: 'table' }> => w.type === 'table');
   const dated = allFacts.filter(f => !!f.due);
-  const derivedCharts = useMemo(() => deriveChartsFromTables(widgets), [widgets]);
-  const charts = useMemo(() => {
-    const base = derivedCharts.length ? derivedCharts : widgets.filter((w): w is ChartWidget => w.type === 'chart' && w.kind !== 'donut' && w.kind !== 'line');
-    return [...base].sort((a, b) => Number(isTemporalSeries(b)) - Number(isTemporalSeries(a)));
-  }, [derivedCharts, widgets]);
 
-  const filterable = charts.some(isTemporalSeries) || dated.some(item => !!parsePeriod(item.due))
+  const filterable = dated.some(item => !!parsePeriod(item.due))
     || tables.some(t => temporalColumn(t.columns, t.rows) >= 0);
   const factsInRange = dated.some(item => !!parsePeriod(item.due))
     ? dated.filter(item => matchesRange(parsePeriod(item.due), range))
@@ -545,11 +490,11 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
     onReset();
   }
 
-  const layout = charts.length ? 'chart' : dated.length ? 'schedule' : 'narrative';
+  const layout = dated.length ? 'schedule' : 'narrative';
   const genericCategory = !extraction.category || /^(Structured data|Unclassified document)$/i.test(extraction.category);
   const heading = !genericCategory
     ? `${extraction.category} dashboard`
-    : layout === 'schedule' ? 'Delivery overview' : layout === 'chart' ? 'Performance overview' : 'Document overview';
+    : layout === 'schedule' ? 'Delivery overview' : 'Document overview';
 
   const nonMetricFacts = allFacts.filter(f => f.kind !== 'metric');
 
@@ -606,7 +551,6 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
       <ul>
         <li>{extraction.mode}</li>
         <li>{tables.length} {tables.length === 1 ? 'table' : 'tables'}</li>
-        <li>{charts.length} {charts.length === 1 ? 'chart' : 'charts'}</li>
         {dated.length > 0 && <li>{dated.length} dated {dated.length === 1 ? 'item' : 'items'}</li>}
       </ul>
     </div>
@@ -651,38 +595,19 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
     <CertificationSummary widgets={widgets} />
     <ReadinessTracker widgets={widgets} />
 
-    <div className={charts.length ? 'analytics-split' : 'analytics-rail'}>
-      {charts.length > 0 && <Suspense fallback={<div className="analytics-panel"><Skeleton /></div>}>
-        <Chart widget={{
-          ...charts[0],
-          points: isTemporalSeries(charts[0])
-            ? charts[0].points.filter(p => matchesRange(parsePeriod(p.label), range))
-            : charts[0].points,
-        }} />
-      </Suspense>}
-      <div className="analytics-rail">
-        <AnalyticsPanel title="Executive summary" icon={<FileText size={17} aria-hidden />} className="analytics-summary"
-          actions={editButton('summary', 'executive summary')}>
-          <div className="analytics-text-body">
-            {isEditing('summary') ? <textarea className="editable-textarea" rows={5} aria-label="Executive summary"
-              value={extraction.summary} onChange={e => updateExtraction({ summary: e.target.value })} />
-              : <p>{extraction.summary || 'No executive summary was extracted.'}</p>}
-          </div>
-        </AnalyticsPanel>
-        {extraction.warnings.length > 0 && <AnalyticsPanel title="Extraction notes" icon={<ShieldAlert size={17} aria-hidden />} className="analytics-review">
-          <div className="analytics-text-body"><ul>{extraction.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></div>
-        </AnalyticsPanel>}
-      </div>
+    <div className={extraction.warnings.length > 0 ? 'analytics-split' : 'analytics-rail'}>
+      <AnalyticsPanel title="Executive summary" icon={<FileText size={17} aria-hidden />} className="analytics-summary"
+        actions={editButton('summary', 'executive summary')}>
+        <div className="analytics-text-body">
+          {isEditing('summary') ? <textarea className="editable-textarea" rows={5} aria-label="Executive summary"
+            value={extraction.summary} onChange={e => updateExtraction({ summary: e.target.value })} />
+            : <p>{extraction.summary || 'No executive summary was extracted.'}</p>}
+        </div>
+      </AnalyticsPanel>
+      {extraction.warnings.length > 0 && <AnalyticsPanel title="Extraction notes" icon={<ShieldAlert size={17} aria-hidden />} className="analytics-review">
+        <div className="analytics-text-body"><ul>{extraction.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></div>
+      </AnalyticsPanel>}
     </div>
-
-    {charts.length > 1 && <section aria-label="Additional visualizations" className="analytics-chart-grid">
-      {charts.slice(1).map((chart, index) => <Suspense key={index} fallback={<div className="analytics-panel"><Skeleton /></div>}>
-        <Chart widget={{
-          ...chart,
-          points: isTemporalSeries(chart) ? chart.points.filter(p => matchesRange(parsePeriod(p.label), range)) : chart.points,
-        }} />
-      </Suspense>)}
-    </section>}
 
     {(dated.length > 0 || isEditing('roadmap')) && <AnalyticsPanel title="Roadmap & milestones"
       subtitle={`${factsInRange.length} dated ${factsInRange.length === 1 ? 'entry' : 'entries'}`}
