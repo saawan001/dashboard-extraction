@@ -898,6 +898,51 @@
   color: #fff;
 }
 
+/* Roadmap Tick Mark & Status Controls */
+.roadmap-tick {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  flex: none;
+  transition: transform .14s ease, background .14s ease;
+}
+
+.roadmap-tick:hover {
+  transform: scale(1.1);
+  background: var(--analytics-tint);
+}
+
+.roadmap-tick.is-done {
+  color: #059669;
+}
+
+.roadmap-tick.is-progress {
+  color: #0284c7;
+}
+
+.roadmap-tick.is-pending {
+  color: #d97706;
+}
+
+.editable-timeline-row.is-completed strong {
+  color: var(--text);
+}
+
+.editable-timeline-row:has(input.editable-cell) {
+  grid-template-columns: 2rem 8rem minmax(0, 1fr) 8.5rem 8.5rem 2rem;
+}
+
+.roadmap-status-select {
+  cursor: pointer;
+  background: var(--surface);
+}
+
+
 
 
 

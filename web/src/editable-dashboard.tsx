@@ -1,8 +1,8 @@
 import {
-  Activity, BarChart3, CalendarDays, CheckCircle2, FileText, ListChecks,
+  Activity, BarChart3, CalendarDays, CheckCircle2, Circle, Clock3, FileText, ListChecks,
   MessageSquare, Pencil, Plus, RotateCcw, Save, Send, ShieldAlert, Sparkles, Table2, Trash2, X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { matchesRange, parsePeriod, temporalColumn } from './analytics-data';
 import type { DateRange } from './analytics-data';
 import { AnalyticsPanel, AnalyticsTable } from './analytics-ui';
@@ -342,6 +342,27 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
   const [savedLabel, setSavedLabel] = useState('');
   const [range, setRange] = useState<DateRange>(emptyRange);
   const [roadmapFilter, setRoadmapFilter] = useState<'all' | 'past' | 'upcoming'>('all');
+  const firstRender = useRef(true);
+  const onSaveRef = useRef(onSave);
+  onSaveRef.current = onSave;
+
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    if (!onSaveRef.current) return;
+    setSaving(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        await onSaveRef.current!(doc);
+        setSavedLabel('Saved');
+      } finally {
+        setSaving(false);
+      }
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [doc]);
 
   const isEditing = (section: string) => !!editingSections[section];
   const toggleSection = (section: string) => setEditingSections(prev => ({ ...prev, [section]: !prev[section] }));
@@ -641,22 +662,42 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
         <div className="editable-timeline-list">
           {roadmapItems.map((item, idx) => {
             const past = isPastItem(item);
-            return <div className="editable-timeline-row" key={idx}>
+            const tone = statusTone(item.status);
+            const isDone = tone === 'success';
+            const isInProg = tone === 'info';
+            const toggleDone = () => updateFact(item, { status: isDone ? 'Pending' : 'Completed' });
+            const statusOptions = ['Completed', 'In Progress', 'Pending', 'Not Started', 'Overdue'];
+            return <div className={'editable-timeline-row' + (isDone ? ' is-completed' : '')} key={idx}>
               {isEditing('roadmap') ? <>
+                <button type="button" className={'roadmap-tick ' + (isDone ? 'is-done' : isInProg ? 'is-progress' : 'is-pending')}
+                  aria-label={isDone ? 'Mark as pending' : 'Mark as completed'}
+                  title={isDone ? 'Completed — click to mark pending' : 'Click to mark completed'}
+                  onClick={toggleDone}>
+                  {isDone ? <CheckCircle2 size={18} /> : isInProg ? <Clock3 size={18} /> : <Circle size={18} />}
+                </button>
                 <input className="editable-cell" aria-label="Due date" value={item.due} placeholder="YYYY-MM-DD"
                   onChange={e => updateFact(item, { due: e.target.value })} />
                 <input className="editable-cell editable-wide" aria-label="Milestone" value={item.label}
                   onChange={e => updateFact(item, { label: e.target.value })} />
                 <input className="editable-cell" aria-label="Owner" value={item.owner} placeholder="Owner"
                   onChange={e => updateFact(item, { owner: e.target.value })} />
-                <input className="editable-cell" aria-label="Status" value={item.status} placeholder="Status"
-                  onChange={e => updateFact(item, { status: e.target.value })} />
+                <select className="editable-cell roadmap-status-select" aria-label="Status" value={item.status || 'Pending'}
+                  onChange={e => updateFact(item, { status: e.target.value })}>
+                  {item.status && !statusOptions.includes(item.status) && <option value={item.status}>{item.status}</option>}
+                  {statusOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                </select>
                 <button type="button" className="mini-icon-btn" aria-label="Delete milestone" onClick={() => removeFact(item)}><Trash2 size={14} /></button>
               </> : <>
+                <button type="button" className={'roadmap-tick ' + (isDone ? 'is-done' : isInProg ? 'is-progress' : 'is-pending')}
+                  aria-label={isDone ? `Mark "${item.label}" as pending` : `Mark "${item.label}" as completed`}
+                  title={isDone ? 'Completed — click to mark pending' : 'Pending — click to mark completed'}
+                  onClick={toggleDone}>
+                  {isDone ? <CheckCircle2 size={18} /> : isInProg ? <Clock3 size={18} /> : <Circle size={18} />}
+                </button>
                 <time>{item.due}</time>
                 <div><strong>{item.label}</strong>{item.owner && <small>{item.owner}</small>}</div>
                 <span className={'analytics-pill ' + (past ? 'is-success' : 'is-info')}>{past ? 'Previous' : 'Upcoming'}</span>
-                {item.status && <span className={'analytics-pill is-' + (statusTone(item.status) || 'info')}>{item.status}</span>}
+                {item.status && <span className={'analytics-pill is-' + (tone || 'info')}>{item.status}</span>}
               </>}
             </div>;
           })}

@@ -73,17 +73,18 @@ test('single-page public upload and editable dashboard workflow', async t => {
       assert.match(container.textContent, /Certification status & progress/);
       assert.match(container.textContent, /50% completed \(1 of 2\)/);
 
-      const editBtn = [...container.querySelectorAll('button')].find(b => b.textContent.includes('Edit dashboard'));
+      const editBtn = container.querySelector('button[aria-label="Edit roadmap"]');
       assert.ok(editBtn);
       await act(async () => editBtn.click());
 
-      const statusInputs = [...container.querySelectorAll('input[aria-label="Status"]')];
-      assert.equal(statusInputs.length, 2);
+      const statusSelects = [...container.querySelectorAll('select[aria-label="Status"]')];
+      assert.equal(statusSelects.length, 2);
       await act(async () => {
-        Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value').set.call(statusInputs[0], 'Completed');
-        statusInputs[0].dispatchEvent(new browser.Event('input', { bubbles: true }));
+        statusSelects[0].value = 'Completed';
+        statusSelects[0].dispatchEvent(new browser.Event('change', { bubbles: true }));
       });
       assert.match(container.textContent, /100% completed \(2 of 2\)/);
+      assert.equal(container.querySelectorAll('.roadmap-tick.is-done').length, 2);
     } finally {
       await act(async () => root.unmount());
     }

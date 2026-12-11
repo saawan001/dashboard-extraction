@@ -22,6 +22,23 @@ function formatDate(ts: number) {
   return new Date(ts * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+function getInitialDocId() {
+  const hash = window.location.hash;
+  const match = hash.match(/^#\/doc\/([^/?#]+)/);
+  if (match) return decodeURIComponent(match[1]);
+  return window.localStorage.getItem('folio-active-doc') || '';
+}
+
+function persistActiveDocId(id: string | null) {
+  if (id) {
+    window.localStorage.setItem('folio-active-doc', id);
+    window.location.hash = '#/doc/' + encodeURIComponent(id);
+  } else {
+    window.localStorage.removeItem('folio-active-doc');
+    window.location.hash = '#/';
+  }
+}
+
 export function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = window.localStorage.getItem('folio-theme');
@@ -33,6 +50,7 @@ export function App() {
   const [loadingId, setLoadingId] = useState('');
   const [error, setError] = useState('');
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
+  const [restoring, setRestoring] = useState(() => !!getInitialDocId());
   const [savedList, setSavedList] = useState<SavedDocSummary[]>([]);
   const [resetKey, setResetKey] = useState(0);
 
@@ -54,6 +72,19 @@ export function App() {
 
   useEffect(() => {
     loadSaved();
+    const initialId = getInitialDocId();
+    if (!initialId) return;
+    fetch('/api/public/documents/' + encodeURIComponent(initialId))
+      .then(res => (res.ok ? res.json() : null))
+      .then(payload => {
+        if (payload) {
+          setDoc(payload as DocumentDetail);
+        } else {
+          persistActiveDocId(null);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setRestoring(false));
   }, [loadSaved]);
 
   async function handleFiles(files: File[]) {
@@ -80,7 +111,9 @@ export function App() {
         const msg = (payload as { detail?: string } | null)?.detail || response.statusText || 'Unable to analyze document.';
         throw new Error(msg);
       }
-      setDoc(payload as DocumentDetail);
+      const loaded = payload as DocumentDetail;
+      setDoc(loaded);
+      persistActiveDocId(loaded.id);
       setResetKey(0);
       setSidebarOpen(false);
       loadSaved();
@@ -99,6 +132,7 @@ export function App() {
       if (!response.ok) throw new Error('Could not open saved document.');
       const payload = (await response.json()) as DocumentDetail;
       setDoc(payload);
+      persistActiveDocId(payload.id);
       setResetKey(0);
       setSidebarOpen(false);
     } catch (err) {
@@ -128,7 +162,10 @@ export function App() {
         headers: { 'X-Folio-Client': '1' },
       });
       if (!response.ok) throw new Error('Unable to delete document.');
-      if (doc?.id === id) setDoc(null);
+      if (doc?.id === id) {
+        setDoc(null);
+        persistActiveDocId(null);
+      }
       setSavedList(prev => prev.filter(item => item.id !== id));
     } catch (err) {
       setError((err as Error).message);
@@ -143,13 +180,13 @@ export function App() {
             aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(v => !v)}>
             {sidebarOpen ? <X size={17} /> : <Menu size={17} />}
           </button>
-          <a href="#/" className="brand" onClick={e => { e.preventDefault(); setDoc(null); setError(''); }}>
+          <a href="#/" className="brand" onClick={e => { e.preventDefault(); setDoc(null); persistActiveDocId(null); setError(''); }}>
             <span className="brand-icon" aria-hidden><FileText size={18} /></span>
             <span>Folio<span className="brand-dot">.</span></span>
           </a>
         </div>
         <div className="single-topbar-actions">
-          {doc && <button type="button" className="button primary" onClick={() => { setDoc(null); setError(''); }}>
+          {doc && <button type="button" className="button primary" onClick={() => { setDoc(null); persistActiveDocId(null); setError(''); }}>
             <Upload size={16} aria-hidden /> Upload another PDF
           </button>}
           <button type="button" className="icon-button" aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -163,7 +200,7 @@ export function App() {
     <div className="single-workspace">
       <aside className={'saved-sidebar' + (sidebarOpen ? ' is-open' : '')} aria-label="Saved documents sidebar">
         <div className="saved-sidebar-top">
-          <button type="button" className="button primary saved-new-btn" onClick={() => { setDoc(null); setError(''); setSidebarOpen(false); }}>
+          <button type="button" className="button primary saved-new-btn" onClick={() => { setDoc(null); persistActiveDocId(null); setError(''); setSidebarOpen(false); }}>
             <Plus size={16} aria-hidden /> Upload new PDF
           </button>
         </div>
@@ -189,7 +226,12 @@ export function App() {
       </aside>
 
       <main className="single-main">
-        {!doc ? <section className="upload-stage" aria-label="Upload PDF document">
+        {restoring ? <section className="upload-stage" aria-label="Restoring saved dashboard">
+          <div className="single-drop-zone is-busy">
+            <div className="upload-spinner" role="status" aria-label="Restoring dashboard" />
+            <h2>Loading saved dashboard…</h2>
+          </div>
+        </section> : !doc ? <section className="upload-stage" aria-label="Upload PDF document">
           <div className="upload-stage-copy">
             <span className="eyebrow">Document intelligence</span>
             <h1>Upload a PDF. Get an editable dashboard.</h1>
