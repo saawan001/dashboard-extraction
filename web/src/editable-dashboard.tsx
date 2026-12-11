@@ -35,7 +35,7 @@ function parseNum(raw: string): { value: number; prefix: string; suffix: string 
   return { value: num, prefix: (match[1] || '').trim(), suffix: (match[3] || '').trim() };
 }
 
-function deriveChartsFromTables(widgets: Widget[], facts: Fact[]): ChartWidget[] {
+function deriveChartsFromTables(widgets: Widget[]): ChartWidget[] {
   const charts: ChartWidget[] = [];
   for (const w of widgets) {
     if (w.type !== 'table' || w.rows.length < 2 || w.rows.length > 100) continue;
@@ -59,9 +59,7 @@ function deriveChartsFromTables(widgets: Widget[], facts: Fact[]): ChartWidget[]
       }));
       const isDateCol = /\b(date|period|year|quarter|month|week|deadline|due)\b/i.test(cols[0] || '');
       const isPct = suffix === '%' && points.every(p => p.value >= 0 && p.value <= 100);
-      const isShare = isPct && points.length <= 8 && /\b(share|mix|allocation|composition)\b/i.test(label)
-        && Math.abs(points.reduce((s, p) => s + p.value, 0) - 100) < 0.15;
-      const kind: ChartWidget['kind'] = isDateCol ? 'line' : isShare ? 'donut' : isPct ? 'progress' : 'bar';
+      const kind: ChartWidget['kind'] = isDateCol ? 'line' : isPct ? 'progress' : 'bar';
       charts.push({
         type: 'chart',
         kind,
@@ -71,48 +69,6 @@ function deriveChartsFromTables(widgets: Widget[], facts: Fact[]): ChartWidget[]
         points,
       });
     }
-    // Categorical breakdown columns
-    for (let i = 0; i < cols.length; i += 1) {
-      const label = cols[i]?.trim();
-      if (!label || !/\b(status|state|level|tier|stage|priority|domain|category)\b/i.test(label)) continue;
-      const counts = new Map<string, number>();
-      for (const r of rows) {
-        const cell = (r[i] || '').trim();
-        if (cell) counts.set(cell, (counts.get(cell) || 0) + 1);
-      }
-      const total = [...counts.values()].reduce((a, b) => a + b, 0);
-      if (counts.size >= 2 && counts.size <= 8 && total > counts.size) {
-        const points = [...counts.entries()]
-          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-          .map(([k, v]) => ({ label: k, value: v, display: `${v} (${Math.round(v / total * 100)}%)` }));
-        charts.push({
-          type: 'chart',
-          kind: points.length <= 6 ? 'donut' : 'bar',
-          title: `${label} breakdown`,
-          source: w.title,
-          unit: 'count',
-          points,
-        });
-      }
-    }
-  }
-  const statusCounts = new Map<string, number>();
-  for (const f of facts) {
-    const s = f.status?.trim();
-    if (s) statusCounts.set(s, (statusCounts.get(s) || 0) + 1);
-  }
-  const totalStatus = [...statusCounts.values()].reduce((a, b) => a + b, 0);
-  if (statusCounts.size >= 2 && totalStatus >= 2) {
-    charts.push({
-      type: 'chart',
-      kind: 'donut',
-      title: 'Milestone & action status',
-      source: 'Extracted findings',
-      unit: 'items',
-      points: [...statusCounts.entries()]
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .map(([k, v]) => ({ label: k, value: v, display: `${v} (${Math.round(v / totalStatus * 100)}%)` })),
-    });
   }
   return charts;
 }
@@ -453,9 +409,9 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
   const metrics = widgets.flatMap(w => w.type === 'metrics' ? w.items : []);
   const tables = widgets.filter((w): w is Extract<Widget, { type: 'table' }> => w.type === 'table');
   const dated = allFacts.filter(f => !!f.due);
-  const derivedCharts = useMemo(() => deriveChartsFromTables(widgets, allFacts), [widgets, allFacts]);
+  const derivedCharts = useMemo(() => deriveChartsFromTables(widgets), [widgets]);
   const charts = useMemo(() => {
-    const base = derivedCharts.length ? derivedCharts : widgets.filter((w): w is ChartWidget => w.type === 'chart');
+    const base = derivedCharts.length ? derivedCharts : widgets.filter((w): w is ChartWidget => w.type === 'chart' && w.kind !== 'donut');
     return [...base].sort((a, b) => Number(isTemporalSeries(b)) - Number(isTemporalSeries(a)));
   }, [derivedCharts, widgets]);
 

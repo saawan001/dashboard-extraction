@@ -295,45 +295,11 @@ def dashboard(extraction):
             if dates:
                 points.sort(key=lambda item: periods[item["label"]])
             percentages = suffix == "%" and all(0 <= p["value"] <= 100 for p in points)
-            parts = (percentages and len(points) <= 8 and
-                     bool(re.search(r"\b(share|mix|allocation|composition)\b", label, re.I)) and
-                     abs(sum(point["value"] for point in points) - 100) < 0.15)
-            kind = "line" if dates else "donut" if parts else "progress" if percentages else "bar"
+            kind = "line" if dates else "progress" if percentages else "bar"
             widgets.append({"type": "chart", "kind": kind, "title": label, "source": table["title"],
                             "unit": (prefix + " " + suffix).strip(), "points": points})
-        for index, label in enumerate(columns):
-            if not label or not re.search(r"\b(status|state|level|tier|stage|priority|domain|category)\b", label, re.I):
-                continue
-            if not 2 <= len(rows) <= 100:
-                continue
-            counts = {}
-            for row in rows:
-                cell = row[index].strip() if index < len(row) else ""
-                if cell:
-                    counts[cell] = counts.get(cell, 0) + 1
-            if 2 <= len(counts) <= 8 and sum(counts.values()) > len(counts):
-                points = [{"label": k, "value": v, "display": f"{v} ({round(v / sum(counts.values()) * 100)}%)"}
-                          for k, v in sorted(counts.items(), key=lambda item: (-item[1], item[0]))]
-                widgets.append({"type": "chart", "kind": "donut" if len(points) <= 6 else "bar",
-                                "title": f"{label} breakdown", "source": table["title"], "unit": "count", "points": points})
         if rows:
             widgets.append({"type": "table", **table})
-    status_counts = {}
-    for item in facts:
-        if item["status"]:
-            key = item["status"].strip()
-            status_counts[key] = status_counts.get(key, 0) + 1
-    if len(status_counts) >= 2 and sum(status_counts.values()) >= 2:
-        total_status = sum(status_counts.values())
-        widgets.append({
-            "type": "chart",
-            "kind": "donut",
-            "title": "Milestone & action status",
-            "source": "Extracted findings",
-            "unit": "items",
-            "points": [{"label": k, "value": v, "display": f"{v} ({round(v / total_status * 100)}%)"}
-                       for k, v in sorted(status_counts.items(), key=lambda item: (-item[1], item[0]))],
-        })
     for kind, title in [("task", "Action items"), ("milestone", "Milestones"), ("risk", "Risks"),
                         ("decision", "Pending decisions"), ("opportunity", "Opportunities"), ("highlight", "Highlights")]:
         items = [item for item in facts if item["kind"] == kind]

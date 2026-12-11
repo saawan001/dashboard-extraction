@@ -205,5 +205,5 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(work_once())
         url = "/api/documents/" + file["id"]
         doc = client.get(url).json()
-        self.assertIn("donut", [widget.get("kind") for widget in doc["dashboard"]["widgets"]])
+        self.assertIn("progress", [widget.get("kind") for widget in doc["dashboard"]["widgets"]])
         self.assertTrue(client.get(url + "/exports/pdf").content.startswith(b"%PDF"))

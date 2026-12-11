@@ -1,7 +1,7 @@
 import { ChartNoAxesColumn } from 'lucide-react';
 import { useId, useState } from 'react';
 import { graphicColors } from './document-graphics';
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { ChartWidget } from './types';
 import { AnalyticsPanel, AnalyticsTable } from './analytics-ui';
 
@@ -29,11 +29,7 @@ export default function DocumentChart({ widget }: { widget: ChartWidget }) {
   const delta = kind === 'line' && points.length >= 2 && points[0].value > 0
     ? (points[points.length - 1].value - points[0].value) / points[0].value
     : null;
-  const chart = kind === 'donut'
-    ? <PieChart accessibilityLayer><Pie data={points} dataKey="value" nameKey="label" innerRadius="62%" outerRadius="84%" paddingAngle={3} cornerRadius={4} stroke="none" isAnimationActive={false}>
-        {points.map((point, index) => <Cell key={point.label} fill={palette[index % palette.length]} />)}
-      </Pie><Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8, color: 'var(--muted)' }} />{tooltip}</PieChart>
-    : kind === 'line'
+  const chart = kind === 'line'
       ? <AreaChart data={points} margin={{ top: 12, right: 20, left: 4, bottom: 8 }} accessibilityLayer>
           <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--analytics-series)" stopOpacity={0.28} />
@@ -55,7 +51,7 @@ export default function DocumentChart({ widget }: { widget: ChartWidget }) {
             {points.map((point, index) => <Cell key={point.label} fill={point.value < 0 ? '#e11d48' : palette[index % palette.length]} />)}
           </Bar>
         </BarChart>;
-  const label = { line: 'Trend', donut: 'Composition', bar: 'Comparison', progress: 'Progress' }[kind];
+  const label = { line: 'Trend', bar: 'Comparison', progress: 'Progress', donut: 'Comparison' }[kind];
   return <AnalyticsPanel title={title} subtitle={label + (widget.unit ? ' · ' + widget.unit : '')}
     icon={<ChartNoAxesColumn size={17} aria-hidden />}
     actions={<div className="analytics-chart-modes" role="group" aria-label={title + ' display'}>
