@@ -1,0 +1,19 @@
+web/src/app.tsx
+  s_e04181bb353b30::t_b313c4dcfe8ada 25-41,53,75-87,114-116,135,165-168,183,189,203,229-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6fdc13f84238d0dee163381a3a6bedd7bed235d4",
+  "prompts": {},
+  "sessions": {
+    "s_e04181bb353b30": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2600a-0605-71b2-aff6-5b854c15388f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "saawan001 <kumarsaawan@seasiaconnect.com>"
+    }
+  }
+}
