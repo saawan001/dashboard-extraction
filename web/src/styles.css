@@ -1006,6 +1006,66 @@
 .status-select-pill.is-warn { background: var(--amber); color: var(--amber-ink); border-color: color-mix(in srgb, var(--amber-ink) 25%, transparent); }
 .status-select-pill.is-danger { background: var(--red); color: var(--red-ink); border-color: color-mix(in srgb, var(--red-ink) 25%, transparent); }
 
+/* Key Findings Cards */
+.findings-cards-list {
+  list-style: none;
+  margin: 0;
+  padding: .85rem 1.05rem;
+  display: grid;
+  gap: .55rem;
+}
+
+.finding-card-row {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .7rem .85rem;
+  border-radius: .6rem;
+  border: 1px solid var(--line);
+  background: var(--analytics-muted-surface);
+}
+
+.finding-card-row > .analytics-pill {
+  text-transform: capitalize;
+  flex: none;
+  margin-top: .1rem;
+}
+
+.finding-card-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: .25rem;
+}
+
+.finding-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.finding-card-head strong {
+  font-size: .9rem;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.finding-card-body p {
+  font-size: .84rem;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.finding-card-body small {
+  margin: 0;
+  font-size: .78rem;
+  color: var(--muted);
+}
+
+
 
 
 

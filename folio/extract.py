@@ -85,7 +85,22 @@ def _clean_pdf_table(raw_rows):
     noise = sum(1 for h in non_empty_headers if len(h) <= 2 or re.match(r"^\d+\s+[A-Z][a-z]{2}\b", h))
     if len(cleaned) <= 3 and noise >= len(non_empty_headers) / 2:
         return None
-    return cleaned
+    # Drop columns that have no values in any data row, preserving shifted headers when PyMuPDF splits cells
+    width = max(len(r) for r in cleaned)
+    padded = [r + [""] * (width - len(r)) for r in cleaned]
+    data_rows = padded[1:]
+    has_data = [any(r[i] for r in data_rows) for i in range(width)]
+    if not any(has_data):
+        return None
+    headers = padded[0][:]
+    for i in range(width):
+        if not has_data[i] and headers[i]:
+            for j in (i - 1, i + 1):
+                if 0 <= j < width and has_data[j] and not headers[j]:
+                    headers[j] = headers[i]
+                    break
+    keep = [i for i in range(width) if has_data[i]]
+    return [[headers[i] for i in keep]] + [[r[i] for i in keep] for r in data_rows]
 
 
 def _infer_pdf_table_title(page, bbox, header):

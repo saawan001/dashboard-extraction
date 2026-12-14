@@ -571,13 +571,24 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
     ? `${extraction.category} dashboard`
     : layout === 'schedule' ? 'Delivery overview' : 'Document overview';
 
-  const nonMetricFacts = allFacts.filter(f => f.kind !== 'metric');
-
   const isRoadmapTable = (table: Extract<Widget, { type: 'table' }>) =>
     /roadmap/i.test(inferTableHeading(table)) ||
     (table.columns.some(c => /\b(due|deadline|date)\b/i.test(c)) &&
       table.columns.some(c => /\b(action|milestone|task|deliverable)\b/i.test(c)));
   const hasRoadmapTable = tables.some(isRoadmapTable);
+
+  const seenFindings = new Set<string>();
+  const nonMetricFacts = allFacts.filter(f => {
+    if (f.kind === 'metric') return false;
+    if (hasRoadmapTable && f.kind === 'milestone') return false;
+    const key = `${f.kind}:${f.label.trim().toLowerCase()}`;
+    if (!f.label.trim() || seenFindings.has(key)) return false;
+    seenFindings.add(key);
+    return true;
+  });
+
+  const findingTone = (kind: Fact['kind']) =>
+    kind === 'risk' ? 'danger' : kind === 'opportunity' ? 'success' : kind === 'task' ? 'warn' : 'info';
 
   return <div className="analytics-dashboard" data-layout={layout}>
     <header className="analytics-document-header">
@@ -729,11 +740,7 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
               </> : <>
                 <time>{item.due}</time>
                 <div><strong>{item.label}</strong>{item.owner && <small>{item.owner}</small>}</div>
-                <select className={'status-select-pill is-' + (tone || 'warn')} aria-label={`Status for ${item.label}`}
-                  value={statusText} onChange={e => updateFact(item, { status: e.target.value })}>
-                  {item.status && !statusOptions.includes(item.status) && <option value={item.status}>{item.status}</option>}
-                  {statusOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                </select>
+                <span className={'analytics-pill is-' + (tone || 'warn')}>{statusText}</span>
                 {tick}
               </>}
             </div>;
@@ -749,6 +756,20 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
         const tableEditing = isEditing(tableKey);
         const displayTitle = inferTableHeading(table);
         const visibleRows = table.rows.map((row, rowIndex) => ({ row, rowIndex }));
+        const hasDataPerCol = table.columns.map((_, i) => table.rows.some(r => (r[i] || '').trim() !== ''));
+        const resolvedHeaders = table.columns.map(c => c.trim());
+        for (let i = 0; i < table.columns.length; i += 1) {
+          if (!hasDataPerCol[i] && resolvedHeaders[i]) {
+            for (const j of [i - 1, i + 1]) {
+              if (j >= 0 && j < table.columns.length && hasDataPerCol[j] && !resolvedHeaders[j]) {
+                resolvedHeaders[j] = resolvedHeaders[i];
+                break;
+              }
+            }
+          }
+        }
+        const activeCols = table.columns.map((_, i) => i).filter(i => hasDataPerCol[i]);
+        const colsToRender = activeCols.length ? activeCols : table.columns.map((_, i) => i);
         const statusChoices = ['Completed', 'Active', 'In Progress', 'Scheduled', 'Pending', 'Not Started', 'Expiring Soon', 'Overdue'];
         const roadmapSummaryRows: Fact[] = isRoadmapTable(table) ? (() => {
           const dueIdx = table.columns.findIndex(c => /\b(due|deadline|date)\b/i.test(c));
@@ -781,17 +802,27 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
             <table>
               <thead>
                 <tr>
-                  {table.columns.map((col, colIndex) => <th key={colIndex}>{col || `Column ${colIndex + 1}`}</th>)}
+                  {colsToRender.map(colIndex => <th key={colIndex}>{resolvedHeaders[colIndex] || `Column ${colIndex + 1}`}</th>)}
                   <th className="col-action"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {visibleRows.map(({ row, rowIndex }) => <tr key={rowIndex}>
-                  {table.columns.map((col, colIndex) => {
+                  {colsToRender.map(colIndex => {
+                    const col = resolvedHeaders[colIndex] || '';
                     const val = row[colIndex] || '';
+                    const isStatusCol = /\b(status|state|readiness)\b/i.test(col);
                     return <td key={colIndex}>
-                      <input className="editable-cell" aria-label={`${col || 'Cell'} row ${rowIndex + 1}`}
-                        value={val} onChange={e => updateTableCell(tableIndex, rowIndex, colIndex, e.target.value)} />
+                      {isStatusCol ? (
+                        <select className="editable-cell roadmap-status-select" aria-label={`${col || 'Status'} row ${rowIndex + 1}`}
+                          value={val || 'Pending'} onChange={e => updateTableCell(tableIndex, rowIndex, colIndex, e.target.value)}>
+                          {val && !statusChoices.includes(val) && <option value={val}>{val}</option>}
+                          {statusChoices.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                        </select>
+                      ) : (
+                        <input className="editable-cell" aria-label={`${col || 'Cell'} row ${rowIndex + 1}`}
+                          value={val} onChange={e => updateTableCell(tableIndex, rowIndex, colIndex, e.target.value)} />
+                      )}
                     </td>;
                   })}
                   <td className="col-action">
@@ -804,22 +835,14 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
             </table>
           </div> : <AnalyticsTable
             title={displayTitle}
-            columns={table.columns.map((c, i) => c || `Column ${i + 1}`)}
-            rows={visibleRows.map(({ row, rowIndex }) => ({
-              cells: table.columns.map((_, i) => row[i] || ''),
-              render: table.columns.map((col, i) => {
-                const val = row[i] || '';
+            columns={colsToRender.map(colIndex => resolvedHeaders[colIndex] || `Column ${colIndex + 1}`)}
+            rows={visibleRows.map(({ row }) => ({
+              cells: colsToRender.map(colIndex => row[colIndex] || ''),
+              render: colsToRender.map(colIndex => {
+                const col = resolvedHeaders[colIndex] || '';
+                const val = row[colIndex] || '';
                 const tone = statusTone(val);
-                const isStatusCol = /\b(status|state|readiness)\b/i.test(col);
-                if (isStatusCol && (!val || /^(completed|active|in progress|scheduled|pending|not started|expiring soon|overdue)$/i.test(val.trim()))) {
-                  return <select className={'status-select-pill is-' + (tone || 'warn')}
-                    aria-label={`${col || 'Status'} row ${rowIndex + 1}`} value={val || 'Pending'}
-                    onChange={e => updateTableCell(tableIndex, rowIndex, i, e.target.value)}>
-                    {val && !statusChoices.includes(val) && <option value={val}>{val}</option>}
-                    {statusChoices.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                  </select>;
-                }
-                const isBadge = tone && /\b(status|state|level|tier|priority|stage|readiness)\b/i.test(col);
+                const isBadge = val && tone && /\b(status|state|level|tier|priority|stage|readiness)\b/i.test(col);
                 return isBadge ? <span className={'analytics-pill is-' + tone}>{val}</span> : (val || '—');
               }),
             }))}
@@ -830,17 +853,30 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
     </section>}
 
     {nonMetricFacts.length > 0 && <AnalyticsPanel title="Key findings & insights"
-      subtitle={`${nonMetricFacts.length} extracted items`} icon={<ListChecks size={17} aria-hidden />}
+      subtitle={`${nonMetricFacts.length} extracted ${nonMetricFacts.length === 1 ? 'item' : 'items'}`} icon={<ListChecks size={17} aria-hidden />}
       actions={editButton('findings', 'findings')}>
-      <ul className="editable-findings-list">
-        {nonMetricFacts.map((fact, idx) => <li key={idx}>
-          <span className="analytics-pill is-info">{fact.kind}</span>
-          {isEditing('findings') ? <>
-            <input className="editable-cell editable-wide" aria-label="Finding" value={fact.label}
-              onChange={e => updateFact(fact, { label: e.target.value })} />
-            <button type="button" className="mini-icon-btn" aria-label="Remove finding" onClick={() => removeFact(fact)}><Trash2 size={14} /></button>
-          </> : <span>{fact.label}</span>}
-        </li>)}
+      <ul className="findings-cards-list">
+        {nonMetricFacts.map((fact, idx) => {
+          const quoteExtra = fact.quote && fact.quote.trim() !== fact.label.trim() && !fact.quote.includes(fact.label)
+            ? fact.quote.trim()
+            : fact.quote && fact.quote.length > fact.label.length + 12 ? fact.quote.trim() : '';
+          const meta = [fact.owner && `Owner: ${fact.owner}`, fact.due && `Due: ${fact.due}`, fact.status && `Status: ${fact.status}`].filter(Boolean);
+          return <li key={idx} className="finding-card-row">
+            <span className={'analytics-pill is-' + findingTone(fact.kind)}>{fact.kind}</span>
+            {isEditing('findings') ? <>
+              <input className="editable-cell editable-wide" aria-label="Finding" value={fact.label}
+                onChange={e => updateFact(fact, { label: e.target.value })} />
+              <button type="button" className="mini-icon-btn" aria-label="Remove finding" onClick={() => removeFact(fact)}><Trash2 size={14} /></button>
+            </> : <div className="finding-card-body">
+              <div className="finding-card-head">
+                <strong>{fact.label}</strong>
+                {fact.value && <span className="analytics-pill is-info">{fact.value}</span>}
+              </div>
+              {quoteExtra && <p>{quoteExtra}</p>}
+              {meta.length > 0 && <small>{meta.join(' · ')}</small>}
+            </div>}
+          </li>;
+        })}
       </ul>
     </AnalyticsPanel>}
 
