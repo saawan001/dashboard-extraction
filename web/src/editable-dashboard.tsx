@@ -657,6 +657,20 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
       </ul>
     </div>
 
+    <div className={extraction.warnings.length > 0 ? 'analytics-split' : 'analytics-rail'}>
+      <AnalyticsPanel title="Executive summary" icon={<FileText size={17} aria-hidden />} className="analytics-summary"
+        actions={editButton('summary', 'executive summary')}>
+        <div className="analytics-text-body">
+          {isEditing('summary') ? <textarea className="editable-textarea" rows={4} aria-label="Executive summary"
+            value={extraction.summary} onChange={e => updateExtraction({ summary: e.target.value })} />
+            : <p>{extraction.summary || 'No executive summary was extracted.'}</p>}
+        </div>
+      </AnalyticsPanel>
+      {extraction.warnings.length > 0 && <AnalyticsPanel title="Extraction notes" icon={<ShieldAlert size={17} aria-hidden />} className="analytics-review">
+        <div className="analytics-text-body"><ul>{extraction.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></div>
+      </AnalyticsPanel>}
+    </div>
+
     <EnterpriseBrief widgets={widgets} />
 
     {(metrics.length > 0 || isEditing('kpis')) && <section className="analytics-metrics" aria-label="Key figures">
@@ -687,20 +701,6 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
 
     <CertificationSummary widgets={widgets} />
     <ReadinessTracker widgets={widgets} />
-
-    <div className={extraction.warnings.length > 0 ? 'analytics-split' : 'analytics-rail'}>
-      <AnalyticsPanel title="Executive summary" icon={<FileText size={17} aria-hidden />} className="analytics-summary"
-        actions={editButton('summary', 'executive summary')}>
-        <div className="analytics-text-body">
-          {isEditing('summary') ? <textarea className="editable-textarea" rows={5} aria-label="Executive summary"
-            value={extraction.summary} onChange={e => updateExtraction({ summary: e.target.value })} />
-            : <p>{extraction.summary || 'No executive summary was extracted.'}</p>}
-        </div>
-      </AnalyticsPanel>
-      {extraction.warnings.length > 0 && <AnalyticsPanel title="Extraction notes" icon={<ShieldAlert size={17} aria-hidden />} className="analytics-review">
-        <div className="analytics-text-body"><ul>{extraction.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></div>
-      </AnalyticsPanel>}
-    </div>
 
     {!hasRoadmapTable && (dated.length > 0 || isEditing('roadmap')) && <AnalyticsPanel title="Roadmap"
       subtitle={`Past progress & upcoming plans · ${factsInRange.length} ${factsInRange.length === 1 ? 'entry' : 'entries'}`}

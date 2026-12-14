@@ -155,6 +155,29 @@ def _clean_pdf_header_only(raw_rows):
     return None
 
 
+def _has_heading_above(page, bbox):
+    top_y = bbox[1]
+    for b in page.get_text("blocks"):
+        y1, txt = b[3], (b[4] or "").strip()
+        if not txt or y1 > top_y + 4 or top_y - y1 > 120:
+            continue
+        for ln in txt.splitlines():
+            ln = ln.strip()
+            if ln and not re.match(r"^(https?://|\d+/\d+$|\d{1,2}/\d{1,2}/\d{2,4})", ln):
+                if 3 <= len(ln) <= 65 and not ln.endswith("."):
+                    return True
+    return False
+
+
+def _clean_pdf_rows(raw_rows):
+    cleaned = []
+    for row in raw_rows:
+        cells = [re.sub(r"\s+", " ", str(c or "")).strip() for c in row]
+        if any(cells):
+            cleaned.append(cells)
+    return cleaned
+
+
 def pdf_sections(data, tables, warnings):
     import pymupdf
 
@@ -176,8 +199,30 @@ def pdf_sections(data, tables, warnings):
                     raise ExtractionError("OCR could not read a scanned page. Check the Tesseract installation.") from exc
             yield f"Page {number}", text
             if len(text) > 25:
-                for table in page.find_tables().tables:
+                for t_idx, table in enumerate(page.find_tables().tables):
                     raw = table.extract()
+                    raw_rows = _clean_pdf_rows(raw)
+                    # Handle headerless continuation tables at the top of a page (e.g. Page 2/Page 4 splits)
+                    if (
+                        t_idx == 0 and table.bbox[1] < 160 and pending_tables and raw_rows
+                        and not _has_heading_above(page, table.bbox)
+                    ):
+                        prev_rows = pending_tables[-1][1]
+                        prev_width = len(prev_rows[0])
+                        # Filter each continuation row to non-empty cells if PyMuPDF added extra blank cols, or match width
+                        norm_rows = []
+                        for r in raw_rows:
+                            if len(r) == prev_width:
+                                norm_rows.append(r)
+                            else:
+                                non_empty = [c for c in r if c]
+                                if len(non_empty) == prev_width:
+                                    norm_rows.append(non_empty)
+                        if norm_rows and len(norm_rows) == len(raw_rows):
+                            prev_hdr = [c.lower() for c in prev_rows[0]]
+                            first_hdr = [c.lower() for c in norm_rows[0]]
+                            prev_rows.extend(norm_rows[1:] if first_hdr == prev_hdr else norm_rows)
+                            continue
                     cleaned = _clean_pdf_table(raw)
                     if not cleaned:
                         hdr = _clean_pdf_header_only(raw)

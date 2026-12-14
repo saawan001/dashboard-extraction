@@ -101,6 +101,8 @@ def local_facts(sources):
                     owner=owner[1].strip() if owner else "",
                     status=status[1].strip() if status else "",
                 ))
+            elif line.startswith("• ") and len(line) > 16:
+                facts.append(dict(kind="highlight", label=line[2:].strip()[:160], source=section["id"], quote=line))
     return normalize_facts(facts, sources, strict=False)
 
 
