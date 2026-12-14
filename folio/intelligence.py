@@ -158,6 +158,19 @@ def local_table_facts(tables, sources):
         action_idx = next((i for i, c in enumerate(low) if re.search(r"\b(action|topic|task|milestone|deliverable|step)\b", c)), -1)
         owner_idx = next((i for i, c in enumerate(low) if re.search(r"\b(owner|who|team|responsible|assignee)\b", c)), -1)
         status_idx = next((i for i, c in enumerate(low) if re.search(r"\b(status|state|readiness|stage)\b", c)), -1)
+        kpi_idx = next((i for i, c in enumerate(low) if re.search(r"\b(kpi|metric|indicator)\b", c)), -1)
+        val_idx = next((i for i, c in enumerate(low) if re.search(r"\b(value|current|amount|count|target)\b", c)), -1)
+        if kpi_idx >= 0 and val_idx >= 0:
+            for row_idx, row in enumerate(table["rows"][:20]):
+                label = row[kpi_idx].strip() if kpi_idx < len(row) else ""
+                val = row[val_idx].strip() if val_idx < len(row) else ""
+                if not label or not val:
+                    continue
+                quote = lines[row_idx + 1] if row_idx + 1 < len(lines) else ""
+                if not quote or label not in quote:
+                    quote = next((ln for ln in lines if label in ln and val in ln), "")
+                if quote:
+                    facts.append(dict(kind="metric", label=label[:160], value=val[:120], source=section["id"], quote=quote))
         if due_idx >= 0 and action_idx >= 0:
             for row_idx, row in enumerate(table["rows"][:40]):
                 due = row[due_idx].strip() if due_idx < len(row) else ""

@@ -157,14 +157,24 @@ function CertificationSummary({ widgets }: { widgets: Widget[] }) {
   </AnalyticsPanel>;
 }
 
+function isReadinessTable(table: Extract<Widget, { type: 'table' }>): boolean {
+  return (
+    !table.columns.some(c => /\b(certification|credential|certificate)\b/i.test(c)) && (
+      /where we stand|readiness/i.test(table.title) ||
+      (table.columns.some(c => /\b(area|workstream|pillar)\b/i.test(c)) &&
+        table.columns.some(c => /\b(status|status today|state)\b/i.test(c)))
+    )
+  );
+}
+
+function isKpiTable(table: Extract<Widget, { type: 'table' }>): boolean {
+  const low = table.columns.map(c => c.trim().toLowerCase());
+  return low.some(c => /\b(kpi|metric)\b/.test(c)) && low.some(c => /\b(value|amount|count)\b/.test(c));
+}
+
 function ReadinessTracker({ widgets }: { widgets: Widget[] }) {
   const table = widgets.find((w): w is Extract<Widget, { type: 'table' }> =>
-    w.type === 'table' &&
-    !w.columns.some(c => /\b(certification|credential|certificate)\b/i.test(c)) && (
-      /where we stand|readiness/i.test(w.title) ||
-      (w.columns.some(c => /\b(area|workstream|pillar)\b/i.test(c)) &&
-        w.columns.some(c => /\b(status|status today|state)\b/i.test(c)))
-    )
+    w.type === 'table' && isReadinessTable(w)
   );
   if (!table || !table.rows.length) return null;
   const areaIdx = table.columns.findIndex(c => /\b(area|workstream|pillar|item)\b/i.test(c));
@@ -750,11 +760,24 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
     </AnalyticsPanel>}
 
     {tables.length > 0 && <section className="analytics-records" aria-label="Extracted tables">
-      {tables.map((table, tableIndex) => {
-        if (isEnterpriseBriefTable(table)) return null;
+      {(() => {
+        const usedTitles = new Set<string>(['certification status & progress', 'where we stand', 'executive summary', 'key findings & insights']);
+        return tables.map((table, tableIndex) => {
+        if (isEnterpriseBriefTable(table) || isReadinessTable(table)) return null;
+        if (metrics.length > 0 && isKpiTable(table)) return null;
         const tableKey = `table:${tableIndex}`;
         const tableEditing = isEditing(tableKey);
-        const displayTitle = inferTableHeading(table);
+        let displayTitle = inferTableHeading(table);
+        if (usedTitles.has(displayTitle.toLowerCase())) {
+          const cols = table.columns.map(c => c.trim()).filter(Boolean);
+          const candidate = cols.slice(0, 2).join(' & ');
+          if (candidate && !usedTitles.has(candidate.toLowerCase())) {
+            displayTitle = candidate;
+          } else {
+            displayTitle = `${displayTitle} (${tableIndex + 1})`;
+          }
+        }
+        usedTitles.add(displayTitle.toLowerCase());
         const visibleRows = table.rows.map((row, rowIndex) => ({ row, rowIndex }));
         const hasDataPerCol = table.columns.map((_, i) => table.rows.some(r => (r[i] || '').trim() !== ''));
         const resolvedHeaders = table.columns.map(c => c.trim());
@@ -849,7 +872,8 @@ export function EditableDashboard({ initialDoc, onReset, onSave, onDelete }: {
             emptyMessage="This table has no rows."
           />}
         </AnalyticsPanel>;
-      })}
+      });
+      })()}
     </section>}
 
     {nonMetricFacts.length > 0 && <AnalyticsPanel title="Key findings & insights"

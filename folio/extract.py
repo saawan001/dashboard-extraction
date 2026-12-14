@@ -109,7 +109,7 @@ def _infer_pdf_table_title(page, bbox, header):
     candidates = []
     for b in blocks:
         x0, y0, x1, y1, txt = b[0], b[1], b[2], b[3], (b[4] or "").strip()
-        if not txt or y1 > top_y + 4 or top_y - y1 > 160:
+        if not txt or y1 > top_y + 4 or top_y - y1 > 260:
             continue
         lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
         for ln in reversed(lines):
@@ -118,7 +118,7 @@ def _infer_pdf_table_title(page, bbox, header):
             candidates.append((top_y - y1, ln))
     candidates.sort(key=lambda item: item[0])
     # Prefer a short heading (<= 65 chars, not ending with a period) close above the table
-    for _dist, line in candidates[:4]:
+    for _dist, line in candidates[:6]:
         if 3 <= len(line) <= 65 and not line.endswith("."):
             return line
     cols = [c for c in header if c]
@@ -144,9 +144,22 @@ def _infer_pdf_table_title(page, bbox, header):
     return " & ".join(cols[:2]) if cols else "Document Data"
 
 
+def _clean_pdf_header_only(raw_rows):
+    cleaned = []
+    for row in raw_rows:
+        cells = [re.sub(r"\s+", " ", str(c or "")).strip() for c in row]
+        if any(cells):
+            cleaned.append(cells)
+    if len(cleaned) == 1 and len([c for c in cleaned[0] if c]) >= 2:
+        return cleaned[0]
+    return None
+
+
 def pdf_sections(data, tables, warnings):
     import pymupdf
 
+    pending_tables = []
+    stub_header = None
     with pymupdf.open(stream=data, filetype="pdf") as document:
         if document.needs_pass:
             raise ExtractionError("Remove password protection before uploading.")
@@ -164,11 +177,26 @@ def pdf_sections(data, tables, warnings):
             yield f"Page {number}", text
             if len(text) > 25:
                 for table in page.find_tables().tables:
-                    cleaned = _clean_pdf_table(table.extract())
+                    raw = table.extract()
+                    cleaned = _clean_pdf_table(raw)
                     if not cleaned:
+                        hdr = _clean_pdf_header_only(raw)
+                        if hdr:
+                            stub_header = (_infer_pdf_table_title(page, table.bbox, hdr), [c.lower() for c in hdr])
                         continue
-                    title = _infer_pdf_table_title(page, table.bbox, cleaned[0])
-                    yield from table_sections(title, cleaned, tables)
+                    cols_norm = [c.lower() for c in cleaned[0]]
+                    if stub_header and cols_norm == stub_header[1]:
+                        title = stub_header[0]
+                        stub_header = None
+                    else:
+                        title = _infer_pdf_table_title(page, table.bbox, cleaned[0])
+                        stub_header = None
+                    if pending_tables and [c.lower() for c in pending_tables[-1][1][0]] == cols_norm:
+                        pending_tables[-1][1].extend(cleaned[1:])
+                    else:
+                        pending_tables.append((title, cleaned))
+    for title, material in pending_tables:
+        yield from table_sections(title, material, tables)
 
 
 def modern_sections(data, ext, tables):
